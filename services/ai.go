@@ -79,7 +79,8 @@ func (s *aiService) ParseResume(ctx context.Context, req api.ParseResumeRequest)
 		return nil, apiErr
 	}
 	var parsed struct {
-		Language string `json:"language"`
+		Language string           `json:"language"`
+		Changes  api.ParseChanges `json:"changes"`
 		api.ResumeContent
 	}
 	if err := decodeJSON(reply, &parsed); err != nil {
@@ -91,7 +92,7 @@ func (s *aiService) ParseResume(ctx context.Context, req api.ParseResumeRequest)
 	if lang != "fr" && lang != "en" && lang != "ar" {
 		lang = "fr"
 	}
-	return &api.ParseResumeResponse{Content: content, Language: lang, Missing: missingSections(content)}, nil
+	return &api.ParseResumeResponse{Content: content, Language: lang, Missing: missingSections(content), Changes: cleanChanges(parsed.Changes, content)}, nil
 }
 
 func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.RewriteSectionRequest) (*api.RewriteSectionResponse, *models.ApiError) {

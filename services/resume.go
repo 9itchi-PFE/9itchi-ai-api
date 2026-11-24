@@ -40,6 +40,7 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 	out := api.ResumeContent{
 		Contact: api.Contact{
 			Name:     truncate(c.Contact.Name, 200),
+			Headline: truncate(c.Contact.Headline, 200),
 			Email:    truncate(c.Contact.Email, 200),
 			Phone:    truncate(c.Contact.Phone, 50),
 			Location: truncate(c.Contact.Location, 200),
@@ -48,13 +49,17 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 		Summary:        truncate(c.Summary, 5000),
 		Experience:     []api.Experience{},
 		Education:      []api.Education{},
+		Projects:       []api.Project{},
 		Skills:         cleanList(c.Skills, 100, 100),
+		SkillGroups:    []api.SkillGroup{},
 		Languages:      cleanList(c.Languages, 30, 100),
 		Certifications: []api.Certification{},
+		Extra:          []api.ExtraSection{},
 	}
 	for _, e := range c.Experience {
 		e = api.Experience{
 			Company: truncate(e.Company, 200), Title: truncate(e.Title, 200),
+			Kind: truncate(e.Kind, 100), Location: truncate(e.Location, 200),
 			Start: truncate(e.Start, 30), End: truncate(e.End, 30),
 			Description: cleanList(e.Description, 30, 1000),
 		}
@@ -66,11 +71,39 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 		}
 	}
 	for _, e := range c.Education {
-		e = api.Education{School: truncate(e.School, 200), Degree: truncate(e.Degree, 200), Start: truncate(e.Start, 30), End: truncate(e.End, 30)}
+		e = api.Education{School: truncate(e.School, 200), Degree: truncate(e.Degree, 200), Location: truncate(e.Location, 200),
+			Start: truncate(e.Start, 30), End: truncate(e.End, 30)}
 		if e.School != "" || e.Degree != "" {
 			out.Education = append(out.Education, e)
 		}
 		if len(out.Education) == 30 {
+			break
+		}
+	}
+	for _, p := range c.Projects {
+		p = api.Project{Name: truncate(p.Name, 200), Tech: truncate(p.Tech, 200), Year: truncate(p.Year, 30), Description: cleanList(p.Description, 30, 1000)}
+		if p.Name != "" || len(p.Description) > 0 {
+			out.Projects = append(out.Projects, p)
+		}
+		if len(out.Projects) == 30 {
+			break
+		}
+	}
+	for _, g := range c.SkillGroups {
+		g = api.SkillGroup{Label: truncate(g.Label, 100), Items: cleanList(g.Items, 50, 100)}
+		if len(g.Items) > 0 {
+			out.SkillGroups = append(out.SkillGroups, g)
+		}
+		if len(out.SkillGroups) == 10 {
+			break
+		}
+	}
+	for _, x := range c.Extra {
+		x = api.ExtraSection{Title: truncate(x.Title, 100), Items: cleanList(x.Items, 30, 1000)}
+		if x.Title != "" && len(x.Items) > 0 {
+			out.Extra = append(out.Extra, x)
+		}
+		if len(out.Extra) == 10 {
 			break
 		}
 	}
@@ -81,6 +114,30 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 		}
 		if len(out.Certifications) == 30 {
 			break
+		}
+	}
+	return out
+}
+
+// cleanChanges keeps the known detail names once and caps the rewritten count at the number of bullets.
+func cleanChanges(ch api.ParseChanges, c api.ResumeContent) api.ParseChanges {
+	out := api.ParseChanges{Removed: []string{}}
+	bullets := 0
+	for _, e := range c.Experience {
+		bullets += len(e.Description)
+	}
+	for _, p := range c.Projects {
+		bullets += len(p.Description)
+	}
+	out.Rewritten = min(max(ch.Rewritten, 0), bullets)
+	seen := map[string]bool{}
+	for _, r := range ch.Removed {
+		r = strings.ToLower(strings.TrimSpace(r))
+		for _, ok := range api.RemovableDetails {
+			if r == ok && !seen[r] {
+				seen[r] = true
+				out.Removed = append(out.Removed, r)
+			}
 		}
 	}
 	return out
@@ -102,7 +159,8 @@ func missingSections(c api.ResumeContent) []string {
 	add(c.Summary == "", "summary")
 	add(len(c.Experience) == 0, "experience")
 	add(len(c.Education) == 0, "education")
-	add(len(c.Skills) == 0, "skills")
+	add(len(c.Projects) == 0, "projects")
+	add(len(c.Skills) == 0 && len(c.SkillGroups) == 0, "skills")
 	add(len(c.Languages) == 0, "languages")
 	add(len(c.Certifications) == 0, "certifications")
 	return missing
@@ -133,6 +191,13 @@ func resumeText(c api.ResumeContent) string {
 	for _, e := range c.Experience {
 		parts = append(parts, e.Title)
 		parts = append(parts, e.Description...)
+	}
+	for _, p := range c.Projects {
+		parts = append(parts, p.Name, p.Tech)
+		parts = append(parts, p.Description...)
+	}
+	for _, g := range c.SkillGroups {
+		parts = append(parts, g.Items...)
 	}
 	for _, ce := range c.Certifications {
 		parts = append(parts, ce.Name)

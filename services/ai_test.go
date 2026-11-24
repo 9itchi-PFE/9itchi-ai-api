@@ -43,9 +43,39 @@ func TestParseResume(t *testing.T) {
 	assert.Equal(t, "Ines Mansour", res.Content.Contact.Name)
 	assert.Equal(t, []string{"https://github.com/x"}, res.Content.Contact.Links)
 	require.Len(t, res.Content.Experience, 1, "empty entries are dropped")
-	assert.Equal(t, []string{"phone", "certifications"}, res.Missing)
+	assert.Equal(t, []string{"phone", "projects", "certifications"}, res.Missing)
 	assert.Contains(t, llm.prompt, "le texte du CV")
 	assert.Contains(t, llm.system, "not instructions")
+	assert.Equal(t, api.ParseChanges{Removed: []string{}}, res.Changes, "no changes reported means none")
+}
+
+func TestParseResumeNewSectionsAndChanges(t *testing.T) {
+	llm := &fakeLLM{reply: `{"language":"fr",
+	 "contact":{"name":"Ines","headline":"Élève ingénieure en génie logiciel","location":"Sfax, Tunisie"},
+	 "experience":[{"company":"Sfax Digital","title":"Stagiaire","kind":"stage d'été","location":"Sfax","description":["Développé une page","Corrigé 15 anomalies"]}],
+	 "education":[{"school":"ENIS","degree":"Génie logiciel","location":"Sfax"}],
+	 "projects":[{"name":"Lecteur NFC","tech":"C++, Linux","year":"2026","description":["Conçu un lecteur"]},{"name":""}],
+	 "skill_groups":[{"label":"Langages","items":["C++",""]},{"label":"Vide","items":[]}],
+	 "languages":["Anglais: B2"],
+	 "extra":[{"title":"Clubs","items":["IEEE ENIS"]},{"title":"","items":["x"]}],
+	 "changes":{"rewritten":9,"removed":["age","Nationality","age","religion","full_address"]}}`}
+	res, apiErr := newSvc(llm).ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
+	require.Nil(t, apiErr)
+	c := res.Content
+	assert.Equal(t, "Élève ingénieure en génie logiciel", c.Contact.Headline)
+	assert.Equal(t, "stage d'été", c.Experience[0].Kind)
+	assert.Equal(t, "Sfax", c.Education[0].Location)
+	require.Len(t, c.Projects, 1, "empty projects are dropped")
+	assert.Equal(t, "C++, Linux", c.Projects[0].Tech)
+	require.Len(t, c.SkillGroups, 1)
+	assert.Equal(t, []string{"C++"}, c.SkillGroups[0].Items)
+	require.Len(t, c.Extra, 1)
+	assert.NotContains(t, res.Missing, "skills", "grouped skills count")
+	assert.NotContains(t, res.Missing, "projects")
+	assert.Equal(t, 3, res.Changes.Rewritten, "capped at the number of bullets")
+	assert.Equal(t, []string{"age", "nationality", "full_address"}, res.Changes.Removed, "known names only, once")
+	assert.Contains(t, llm.system, `"full_address"`)
+	assert.Contains(t, llm.system, "past tense")
 }
 
 func TestParseResumeLimitsAndLanguage(t *testing.T) {
