@@ -4,7 +4,9 @@ package services
 func resumeSchema() map[string]any {
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 	list := func(item map[string]any) map[string]any { return map[string]any{"type": "array", "items": item} }
-	obj := func(props map[string]any) map[string]any { return map[string]any{"type": "object", "properties": props} }
+	obj := func(props map[string]any) map[string]any {
+		return map[string]any{"type": "object", "properties": props}
+	}
 	strs := list(map[string]any{"type": "string"})
 	return obj(map[string]any{
 		"language": str("fr, en or ar: the language the CV is written in"),
@@ -21,11 +23,11 @@ func resumeSchema() map[string]any {
 		"projects": list(obj(map[string]any{
 			"name": str(""), "tech": str("tools named for the project"), "year": str(""), "description": strs,
 		})),
-		"skills":      strs,
-		"skill_groups": list(obj(map[string]any{"label": str(""), "items": strs})),
-		"languages":   list(map[string]any{"type": "string", "description": "one per language, level after a colon, e.g. Anglais: B2"}),
+		"skills":         strs,
+		"skill_groups":   list(obj(map[string]any{"label": str(""), "items": strs})),
+		"languages":      list(map[string]any{"type": "string", "description": "one per language, level after a colon, e.g. Anglais: B2"}),
 		"certifications": list(obj(map[string]any{"name": str(""), "issuer": str(""), "year": str("")})),
-		"extra":       list(obj(map[string]any{"title": str(""), "items": strs})),
+		"extra":          list(obj(map[string]any{"title": str(""), "items": strs})),
 	})
 }
 
