@@ -67,9 +67,9 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 			} `json:"content"`
 		} `json:"candidates"`
 	}
-	// Gemini answers 503 during demand spikes; one retry is usually enough.
+	// Gemini answers 503 during demand spikes; retry a few times with a growing pause.
 	var err error
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := 0; attempt < 4; attempt++ {
 		var req *http.Request
 		req, err = http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 		if err != nil {
@@ -83,7 +83,7 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
-		case <-time.After(time.Second):
+		case <-time.After(time.Duration(attempt+1) * 2 * time.Second):
 		}
 	}
 	if err != nil {
