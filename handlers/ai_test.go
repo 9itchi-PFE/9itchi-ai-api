@@ -1,0 +1,78 @@
+package handlers
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"9itchi-ai-api/models"
+	"9itchi-ai-api/models/api"
+	"9itchi-ai-api/services"
+
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+)
+
+type fakeAi struct {
+	services.AiService
+	gotParse   api.ParseResumeRequest
+	gotRewrite api.RewriteSectionRequest
+	gotUser    string
+}
+
+func (f *fakeAi) ParseResume(_ context.Context, r api.ParseResumeRequest) (*api.ParseResumeResponse, *models.ApiError) {
+	f.gotParse = r
+	return &api.ParseResumeResponse{Language: "fr", Missing: []string{}}, nil
+}
+
+func (f *fakeAi) RewriteSection(_ context.Context, uid string, r api.RewriteSectionRequest) (*api.RewriteSectionResponse, *models.ApiError) {
+	f.gotUser, f.gotRewrite = uid, r
+	return &api.RewriteSectionResponse{Suggestions: []string{"s"}}, nil
+}
+
+func (f *fakeAi) ATSScore(_ context.Context, _ api.ATSScoreRequest) (*api.ATSScoreResponse, *models.ApiError) {
+	return &api.ATSScoreResponse{Score: 50, Total: 2, Matched: []string{"Go"}, Missing: []string{"C"}}, nil
+}
+
+func call(h gin.HandlerFunc, body string) *httptest.ResponseRecorder {
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	c.Request.Header.Set("Content-Type", "application/json")
+	c.Set("user_id", "u1")
+	h(c)
+	return w
+}
+
+func TestParseResumeHandler(t *testing.T) {
+	f := &fakeAi{}
+	w := call(ParseResume(f), `{"text":"cv"}`)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "cv", f.gotParse.Text)
+	assert.Contains(t, w.Body.String(), `"language":"fr"`)
+
+	for _, body := range []string{`{}`, `{bad`, `{"text":"` + strings.Repeat("x", 60001) + `"}`} {
+		assert.Equal(t, http.StatusBadRequest, call(ParseResume(f), body).Code)
+	}
+}
+
+func TestRewriteSectionHandler(t *testing.T) {
+	f := &fakeAi{}
+	w := call(RewriteSection(f), `{"section":"bullet","text":"t","language":"en"}`)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "u1", f.gotUser)
+	assert.Equal(t, "en", f.gotRewrite.Language)
+
+	for _, body := range []string{`{"text":"t"}`, `{"section":"title","text":"t"}`, `{"section":"bullet","text":"t","language":"de"}`} {
+		assert.Equal(t, http.StatusBadRequest, call(RewriteSection(f), body).Code, body)
+	}
+}
+
+func TestATSScoreHandler(t *testing.T) {
+	w := call(ATSScore(&fakeAi{}), `{"resume":{"skills":["Go"]},"job":{"skills":["Go","C"]}}`)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"score":50,"total":2,"matched":["Go"],"missing":["C"]}`, w.Body.String())
+}

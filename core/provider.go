@@ -1,6 +1,11 @@
 package core
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+)
 
 // LLMProvider is one pluggable AI backend. Register in the factory; the service walks the fallback chain.
 type LLMProvider interface {
@@ -9,4 +14,67 @@ type LLMProvider interface {
 	Embed(ctx context.Context, text string) ([]float32, error)
 }
 
-type ProviderFactory map[string]func(apiKey string) LLMProvider
+// ProviderConfig is what a factory needs to build one provider. Never log APIKey.
+type ProviderConfig struct {
+	APIKey  string
+	Model   string
+	BaseURL string
+}
+
+type ProviderFactory map[string]func(cfg ProviderConfig) LLMProvider
+
+// DefaultProviders lists the providers the gateway knows, by name.
+func DefaultProviders() ProviderFactory {
+	return ProviderFactory{
+		"anthropic": func(cfg ProviderConfig) LLMProvider { return NewAnthropic(cfg) },
+		"openai":    func(cfg ProviderConfig) LLMProvider { return NewOpenAI(cfg) },
+	}
+}
+
+var (
+	// ErrNoProvider means no provider is configured: the service answers 503.
+	ErrNoProvider = errors.New("no AI provider configured")
+	// ErrNotSupported is returned by a provider that cannot do the requested operation.
+	ErrNotSupported = errors.New("operation not supported by this provider")
+)
+
+// Chain tries each provider in order and returns the first success.
+type Chain struct {
+	Providers []LLMProvider
+}
+
+func (c Chain) Complete(ctx context.Context, system, prompt string) (string, error) {
+	if len(c.Providers) == 0 {
+		return "", ErrNoProvider
+	}
+	var errs []string
+	for _, p := range c.Providers {
+		out, err := p.Complete(ctx, system, prompt)
+		if err == nil {
+			return out, nil
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		errs = append(errs, fmt.Sprintf("%s: %v", p.Name(), err))
+	}
+	return "", fmt.Errorf("all AI providers failed: %s", strings.Join(errs, "; "))
+}
+
+func (c Chain) Embed(ctx context.Context, text string) ([]float32, error) {
+	if len(c.Providers) == 0 {
+		return nil, ErrNoProvider
+	}
+	var errs []string
+	for _, p := range c.Providers {
+		v, err := p.Embed(ctx, text)
+		if err == nil {
+			return v, nil
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		errs = append(errs, fmt.Sprintf("%s: %v", p.Name(), err))
+	}
+	return nil, fmt.Errorf("all AI providers failed: %s", strings.Join(errs, "; "))
+}
