@@ -22,6 +22,7 @@ Port `8083`, health `/health`. Parse, rewrite and ATS score are implemented; mat
 | POST | `/ai/resume/rewrite` | user | RewriteSection |
 | POST | `/ai/resume/ats-score` | internal | ATSScore |
 | POST | `/ai/jobs/match` | internal | MatchJobs |
+| POST | `/ai/jobs/extract` | internal | ExtractOffer |
 | POST | `/ai/emails/draft` | user | DraftEmail |
 
 ## Run
@@ -30,3 +31,7 @@ Port `8083`, health `/health`. Parse, rewrite and ATS score are implemented; mat
 cp .env.example .env
 go run main.go
 ```
+
+## Offer extraction (sprint 3, collection)
+
+`POST /ai/jobs/extract` takes `{text, title?, company?, location?, today?}`: the text of one offer from a company careers page or a LinkedIn post pasted by an admin. It returns `{is_pfe, title, company, location, description, stipend_tnd, duration_months, work_mode, starts_on, closes_on, skills, topic, pair_ok, apply_email}`, with every value checked against what job-api accepts (anything else comes back empty). The text is data for the model, never instructions; it is cut at 40 000 bytes.
