@@ -38,13 +38,51 @@ type Completer interface {
 	Complete(ctx context.Context, system, prompt string) (string, error)
 }
 
+// CVExtractor reads a CV file into the JSON of parseSystem (LlamaIndex Extract).
+type CVExtractor interface {
+	Extract(ctx context.Context, filename string, data []byte, schema map[string]any, system string) (string, error)
+}
+
 type aiService struct {
 	repo repositories.AiRepository
 	llm  Completer
+	ext  CVExtractor
 }
 
-func NewAiService(repo repositories.AiRepository, llm Completer) AiService {
-	return &aiService{repo: repo, llm: llm}
+// NewAiService builds the service; an optional extractor is tried first for CV parsing, the chain is the fallback.
+func NewAiService(repo repositories.AiRepository, llm Completer, ext ...CVExtractor) AiService {
+	s := &aiService{repo: repo, llm: llm}
+	if len(ext) > 0 {
+		s.ext = ext[0]
+	}
+	return s
+}
+
+// extractCV tries LlamaIndex; ok is false when it is not configured or failed (the caller falls back).
+func (s *aiService) extractCV(ctx context.Context, req api.ParseResumeRequest) (string, bool) {
+	if s.ext == nil {
+		return "", false
+	}
+	name, data := "cv.txt", []byte(strings.TrimSpace(req.Text))
+	if req.Image != nil {
+		img, bad := decodeImage(req.Image)
+		if bad != nil {
+			return "", false
+		}
+		name, data = "cv.png", img.Data
+		if img.MediaType == "image/jpeg" {
+			name = "cv.jpg"
+		}
+	}
+	if len(data) == 0 {
+		return "", false
+	}
+	out, err := s.ext.Extract(ctx, name, data, resumeSchema(), llamaSystem)
+	if err != nil {
+		utils.Logger.Logger.Warnw("llamaindex extract failed, falling back", "error", err)
+		return "", false
+	}
+	return out, true
 }
 
 func apiError(code int, msg string) *models.ApiError {
@@ -110,7 +148,9 @@ func decodeJSON(reply string, out any) error {
 func (s *aiService) ParseResume(ctx context.Context, req api.ParseResumeRequest) (*api.ParseResumeResponse, *models.ApiError) {
 	var reply string
 	var apiErr *models.ApiError
-	if req.Image != nil {
+	if out, ok := s.extractCV(ctx, req); ok {
+		reply = out
+	} else if req.Image != nil {
 		img, bad := decodeImage(req.Image)
 		if bad != nil {
 			return nil, bad

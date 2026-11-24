@@ -21,8 +21,12 @@ type Clients struct {
 }
 
 func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Services {
+	var exts []CVExtractor
+	if config.LlamaAPIKey != "" {
+		exts = append(exts, core.NewLlamaExtract(config.LlamaAPIKey, config.LlamaBaseURL, config.LlamaTier))
+	}
 	return &Services{
-		Ai: NewAiService(repos.Ai, NewProviderChain(config, core.DefaultProviders())),
+		Ai: NewAiService(repos.Ai, NewProviderChain(config, core.DefaultProviders()), exts...),
 		Clients: &Clients{
 			Resume: resume.New(config.ResumeAPIURL, config.InternalAPIKey),
 			Job:    job.New(config.JobAPIURL, config.InternalAPIKey),

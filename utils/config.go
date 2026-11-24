@@ -29,6 +29,10 @@ type AppConfig struct {
 	OpenAIAPIKey  string
 	OpenAIModel   string
 	OpenAIBaseURL string
+	// LlamaAPIKey (env LLAMA_CLOUD_API_KEY) turns on LlamaIndex Extract for CV parsing; the chain is the fallback.
+	LlamaAPIKey  string
+	LlamaBaseURL string
+	LlamaTier    string
 }
 
 // LoadConfig loads configuration from environment variables.
@@ -51,6 +55,9 @@ func LoadConfig() AppConfig {
 		OpenAIAPIKey:           getStringWithDefault("OPENAI_API_KEY", ""),
 		OpenAIModel:            getStringWithDefault("OPENAI_MODEL", ""),
 		OpenAIBaseURL:          getStringWithDefault("OPENAI_BASE_URL", ""),
+		LlamaAPIKey:            getStringWithDefault("LLAMA_CLOUD_API_KEY", ""),
+		LlamaBaseURL:           getStringWithDefault("LLAMA_CLOUD_BASE_URL", ""),
+		LlamaTier:              getStringWithDefault("LLAMA_EXTRACT_TIER", "cost_effective"),
 	}
 }
 
