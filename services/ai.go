@@ -27,6 +27,8 @@ type AiService interface {
 	ATSScore(ctx context.Context, req api.ATSScoreRequest) (*api.ATSScoreResponse, *models.ApiError)
 	// POST /ai/jobs/match: embeddings-based job matching
 	MatchJobs(ctx context.Context, req api.MatchJobsRequest) (any, *models.ApiError)
+	// POST /ai/jobs/extract: an offer page or LinkedIn post -> PFE offer fields
+	ExtractOffer(ctx context.Context, req api.ExtractOfferRequest) (*api.ExtractedOffer, *models.ApiError)
 	// POST /ai/emails/draft: personalised application email draft
 	DraftEmail(ctx context.Context, userID string, req api.DraftEmailRequest) (any, *models.ApiError)
 }
