@@ -23,6 +23,7 @@ Port `8083`, health `/health`. Parse, rewrite and ATS score are implemented; mat
 | POST | `/ai/resume/ats-score` | internal | ATSScore |
 | POST | `/ai/jobs/match` | internal | MatchJobs |
 | POST | `/ai/jobs/extract` | internal | ExtractOffer |
+| POST | `/ai/books/extract` | internal | ExtractBook (pages of a PFE book: the book's details and the topics that start on those pages; 60 000 bytes of text per call, 413 above) |
 | POST | `/ai/emails/draft` | user | DraftEmail |
 
 ## Run
