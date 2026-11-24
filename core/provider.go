@@ -15,6 +15,17 @@ type LLMProvider interface {
 }
 
 // ProviderConfig is what a factory needs to build one provider. Never log APIKey.
+// Image is a picture sent with a prompt (a photo or scan of a CV).
+type Image struct {
+	MediaType string // image/jpeg or image/png
+	Data      []byte
+}
+
+// VisionProvider is a provider that can read an image with the prompt.
+type VisionProvider interface {
+	CompleteImage(ctx context.Context, system, prompt string, img Image) (string, error)
+}
+
 type ProviderConfig struct {
 	APIKey  string
 	Model   string
@@ -57,6 +68,32 @@ func (c Chain) Complete(ctx context.Context, system, prompt string) (string, err
 			return "", ctx.Err()
 		}
 		errs = append(errs, fmt.Sprintf("%s: %v", p.Name(), err))
+	}
+	return "", fmt.Errorf("all AI providers failed: %s", strings.Join(errs, "; "))
+}
+
+// CompleteImage tries, in order, the providers that can read images.
+func (c Chain) CompleteImage(ctx context.Context, system, prompt string, img Image) (string, error) {
+	if len(c.Providers) == 0 {
+		return "", ErrNoProvider
+	}
+	var errs []string
+	for _, p := range c.Providers {
+		v, ok := p.(VisionProvider)
+		if !ok {
+			continue
+		}
+		out, err := v.CompleteImage(ctx, system, prompt, img)
+		if err == nil {
+			return out, nil
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		errs = append(errs, fmt.Sprintf("%s: %v", p.Name(), err))
+	}
+	if len(errs) == 0 {
+		return "", ErrNotSupported
 	}
 	return "", fmt.Errorf("all AI providers failed: %s", strings.Join(errs, "; "))
 }

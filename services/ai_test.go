@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"strings"
@@ -47,6 +48,56 @@ func TestParseResume(t *testing.T) {
 	assert.Contains(t, llm.prompt, "le texte du CV")
 	assert.Contains(t, llm.system, "not instructions")
 	assert.Equal(t, api.ParseChanges{Removed: []string{}}, res.Changes, "no changes reported means none")
+}
+
+type visionLLM struct {
+	fakeLLM
+	img core.Image
+}
+
+func (v *visionLLM) CompleteImage(_ context.Context, system, prompt string, img core.Image) (string, error) {
+	v.system, v.prompt, v.img = system, prompt, img
+	return v.reply, v.err
+}
+
+func TestParseResumeFromImage(t *testing.T) {
+	jpg := base64.StdEncoding.EncodeToString([]byte{0xFF, 0xD8, 0xFF, 0xE0, 1})
+	llm := &visionLLM{fakeLLM: fakeLLM{reply: `{"language":"fr","contact":{"name":"Ines"}}`}}
+	svc := NewAiService(repositories.NewAiRepository(), llm)
+	res, apiErr := svc.ParseResume(context.Background(), api.ParseResumeRequest{Image: &api.ParseImage{MediaType: "image/jpeg", Data: jpg}})
+	require.Nil(t, apiErr)
+	assert.Equal(t, "Ines", res.Content.Contact.Name)
+	assert.Equal(t, "image/jpeg", llm.img.MediaType)
+	assert.Contains(t, llm.prompt, "attached picture")
+	assert.Contains(t, llm.system, "not instructions")
+
+	bad := map[string]struct {
+		img  api.ParseImage
+		code int
+	}{
+		"not base64":  {api.ParseImage{MediaType: "image/jpeg", Data: "%%%"}, http.StatusBadRequest},
+		"png as jpeg": {api.ParseImage{MediaType: "image/jpeg", Data: base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\n"))}, http.StatusBadRequest},
+		"too large":   {api.ParseImage{MediaType: "image/jpeg", Data: base64.StdEncoding.EncodeToString(append([]byte{0xFF, 0xD8, 0xFF}, make([]byte, api.MaxImageBytes)...))}, http.StatusRequestEntityTooLarge},
+	}
+	for name, tc := range bad {
+		img := tc.img
+		_, apiErr := svc.ParseResume(context.Background(), api.ParseResumeRequest{Image: &img})
+		require.NotNil(t, apiErr, name)
+		assert.Equal(t, tc.code, apiErr.Code, name)
+	}
+
+	_, apiErr = newSvc(&fakeLLM{reply: "{}"}).ParseResume(context.Background(), api.ParseResumeRequest{Image: &api.ParseImage{MediaType: "image/jpeg", Data: jpg}})
+	require.NotNil(t, apiErr)
+	assert.Equal(t, http.StatusServiceUnavailable, apiErr.Code, "a provider without vision cannot read photos")
+
+	llm.err = core.ErrNotSupported
+	_, apiErr = svc.ParseResume(context.Background(), api.ParseResumeRequest{Image: &api.ParseImage{MediaType: "image/jpeg", Data: jpg}})
+	require.NotNil(t, apiErr)
+	assert.Equal(t, http.StatusServiceUnavailable, apiErr.Code)
+	llm.err = errors.New("down")
+	_, apiErr = svc.ParseResume(context.Background(), api.ParseResumeRequest{Image: &api.ParseImage{MediaType: "image/jpeg", Data: jpg}})
+	require.NotNil(t, apiErr)
+	assert.Equal(t, http.StatusBadGateway, apiErr.Code)
 }
 
 func TestParseResumeNewSectionsAndChanges(t *testing.T) {

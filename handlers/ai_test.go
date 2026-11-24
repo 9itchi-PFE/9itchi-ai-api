@@ -54,9 +54,14 @@ func TestParseResumeHandler(t *testing.T) {
 	assert.Equal(t, "cv", f.gotParse.Text)
 	assert.Contains(t, w.Body.String(), `"language":"fr"`)
 
-	for _, body := range []string{`{}`, `{bad`, `{"text":"` + strings.Repeat("x", 60001) + `"}`} {
-		assert.Equal(t, http.StatusBadRequest, call(ParseResume(f), body).Code)
+	for _, body := range []string{`{}`, `{bad`, `{"text":"` + strings.Repeat("x", 60001) + `"}`,
+		`{"image":{"media_type":"image/gif","data":"R0lG"}}`, `{"image":{"media_type":"image/png"}}`} {
+		assert.Equal(t, http.StatusBadRequest, call(ParseResume(f), body).Code, body)
 	}
+
+	w = call(ParseResume(f), `{"image":{"media_type":"image/png","data":"AQID"}}`)
+	assert.Equal(t, http.StatusOK, w.Code, "an image replaces the text")
+	assert.Equal(t, "image/png", f.gotParse.Image.MediaType)
 }
 
 func TestRewriteSectionHandler(t *testing.T) {

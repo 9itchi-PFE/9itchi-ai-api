@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -87,6 +89,59 @@ func TestOpenAIComplete(t *testing.T) {
 
 	_, err = NewOpenAI(ProviderConfig{APIKey: "k", BaseURL: srv.URL}).Complete(context.Background(), "s", "p")
 	assert.EqualError(t, err, "model not configured")
+}
+
+type visionProvider struct {
+	fakeProvider
+	img Image
+}
+
+func (v *visionProvider) CompleteImage(_ context.Context, _, _ string, img Image) (string, error) {
+	v.hits++
+	v.img = img
+	return v.out, v.err
+}
+
+func TestChainCompleteImageSkipsTextOnlyProviders(t *testing.T) {
+	text := &fakeProvider{name: "text", out: "no"}
+	down := &visionProvider{fakeProvider: fakeProvider{name: "down", err: errors.New("down")}}
+	ok := &visionProvider{fakeProvider: fakeProvider{name: "ok", out: "read"}}
+	out, err := Chain{Providers: []LLMProvider{text, down, ok}}.CompleteImage(context.Background(), "s", "p", Image{MediaType: "image/png", Data: []byte{1}})
+	require.NoError(t, err)
+	assert.Equal(t, "read", out)
+	assert.Equal(t, 0, text.hits)
+	assert.Equal(t, []byte{1}, ok.img.Data)
+
+	_, err = Chain{Providers: []LLMProvider{text}}.CompleteImage(context.Background(), "s", "p", Image{})
+	assert.ErrorIs(t, err, ErrNotSupported)
+	_, err = Chain{}.CompleteImage(context.Background(), "s", "p", Image{})
+	assert.ErrorIs(t, err, ErrNoProvider)
+}
+
+func TestAnthropicAndOpenAISendTheImage(t *testing.T) {
+	var anthropicBody, openaiBody string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b := new(strings.Builder)
+		_, _ = io.Copy(b, r.Body)
+		if r.URL.Path == "/v1/messages" {
+			anthropicBody = b.String()
+			_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
+			return
+		}
+		openaiBody = b.String()
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+	}))
+	defer srv.Close()
+	img := Image{MediaType: "image/jpeg", Data: []byte{1, 2, 3}}
+	out, err := NewAnthropic(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).CompleteImage(context.Background(), "s", "read", img)
+	require.NoError(t, err)
+	assert.Equal(t, "ok", out)
+	assert.Contains(t, anthropicBody, `"source":{"data":"AQID","media_type":"image/jpeg","type":"base64"}`)
+	assert.Contains(t, anthropicBody, `"text":"read"`)
+
+	_, err = NewOpenAI(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).CompleteImage(context.Background(), "s", "read", img)
+	require.NoError(t, err)
+	assert.Contains(t, openaiBody, `"url":"data:image/jpeg;base64,AQID"`)
 }
 
 func TestDefaultProvidersKnowsBoth(t *testing.T) {

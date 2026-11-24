@@ -74,9 +74,20 @@ type Certification struct {
 }
 
 // ParseResumeRequest is the body of POST /ai/resume/parse: the plain text extracted from an uploaded CV.
+// Either the text or an image (a photo or scan of the CV, base64, 10 MB at most) is given.
 type ParseResumeRequest struct {
-	Text string `json:"text" binding:"required,max=60000"`
+	Text  string      `json:"text" binding:"required_without=Image,max=60000"`
+	Image *ParseImage `json:"image" binding:"omitempty"`
 }
+
+// ParseImage is a picture of a CV.
+type ParseImage struct {
+	MediaType string `json:"media_type" binding:"required,oneof=image/jpeg image/png"`
+	Data      string `json:"data" binding:"required,max=14000000"`
+}
+
+// MaxImageBytes caps a decoded CV picture (the upload limit of resume-api).
+const MaxImageBytes = 10 * 1024 * 1024
 
 // ParseResumeResponse is the structured CV, its language (fr, en or ar), the sections that are missing and
 // what the reading changed (screen 1.2c « Ce qu'on a changé »).

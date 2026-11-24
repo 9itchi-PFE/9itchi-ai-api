@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,11 +40,23 @@ func NewAnthropic(cfg ProviderConfig) *Anthropic {
 func (a *Anthropic) Name() string { return "anthropic" }
 
 func (a *Anthropic) Complete(ctx context.Context, system, prompt string) (string, error) {
+	return a.send(ctx, system, prompt)
+}
+
+// CompleteImage sends the image as a base64 content block before the prompt.
+func (a *Anthropic) CompleteImage(ctx context.Context, system, prompt string, img Image) (string, error) {
+	return a.send(ctx, system, []map[string]any{
+		{"type": "image", "source": map[string]string{"type": "base64", "media_type": img.MediaType, "data": base64.StdEncoding.EncodeToString(img.Data)}},
+		{"type": "text", "text": prompt},
+	})
+}
+
+func (a *Anthropic) send(ctx context.Context, system string, content any) (string, error) {
 	body, _ := json.Marshal(map[string]any{
 		"model":      a.cfg.Model,
 		"max_tokens": defaultMaxTokens,
 		"system":     system,
-		"messages":   []map[string]string{{"role": "user", "content": prompt}},
+		"messages":   []map[string]any{{"role": "user", "content": content}},
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(a.cfg.BaseURL, "/")+"/v1/messages", bytes.NewReader(body))
 	if err != nil {

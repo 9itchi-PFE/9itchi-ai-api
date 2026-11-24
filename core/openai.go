@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -29,14 +30,27 @@ func NewOpenAI(cfg ProviderConfig) *OpenAI {
 func (o *OpenAI) Name() string { return "openai" }
 
 func (o *OpenAI) Complete(ctx context.Context, system, prompt string) (string, error) {
+	return o.send(ctx, system, prompt)
+}
+
+// CompleteImage sends the image as a data URL part of the user message.
+func (o *OpenAI) CompleteImage(ctx context.Context, system, prompt string, img Image) (string, error) {
+	url := "data:" + img.MediaType + ";base64," + base64.StdEncoding.EncodeToString(img.Data)
+	return o.send(ctx, system, []map[string]any{
+		{"type": "text", "text": prompt},
+		{"type": "image_url", "image_url": map[string]string{"url": url}},
+	})
+}
+
+func (o *OpenAI) send(ctx context.Context, system string, content any) (string, error) {
 	if o.cfg.Model == "" {
 		return "", errors.New("model not configured")
 	}
 	body, _ := json.Marshal(map[string]any{
 		"model": o.cfg.Model,
-		"messages": []map[string]string{
+		"messages": []map[string]any{
 			{"role": "system", "content": system},
-			{"role": "user", "content": prompt},
+			{"role": "user", "content": content},
 		},
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(o.cfg.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))

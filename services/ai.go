@@ -1,7 +1,9 @@
 package services
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -60,6 +62,40 @@ func (s *aiService) complete(ctx context.Context, op, system, prompt string) (st
 	return out, nil
 }
 
+// decodeImage checks the picture of a CV: base64, at most MaxImageBytes, bytes matching its type.
+func decodeImage(in *api.ParseImage) (core.Image, *models.ApiError) {
+	data, err := base64.StdEncoding.DecodeString(in.Data)
+	if err != nil || len(data) == 0 {
+		return core.Image{}, apiError(http.StatusBadRequest, "image is not valid base64")
+	}
+	if len(data) > api.MaxImageBytes {
+		return core.Image{}, apiError(http.StatusRequestEntityTooLarge, "image too large")
+	}
+	jpeg := bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF})
+	png := bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n"))
+	if (in.MediaType == "image/jpeg" && !jpeg) || (in.MediaType == "image/png" && !png) {
+		return core.Image{}, apiError(http.StatusBadRequest, "image content does not match its type")
+	}
+	return core.Image{MediaType: in.MediaType, Data: data}, nil
+}
+
+// completeImage asks a provider that can read images; the picture is never logged.
+func (s *aiService) completeImage(ctx context.Context, img core.Image) (string, *models.ApiError) {
+	v, ok := s.llm.(core.VisionProvider)
+	if !ok {
+		return "", apiError(http.StatusServiceUnavailable, "AI cannot read images")
+	}
+	out, err := v.CompleteImage(ctx, parseSystem, parseImagePrompt, img)
+	switch {
+	case errors.Is(err, core.ErrNoProvider), errors.Is(err, core.ErrNotSupported):
+		return "", apiError(http.StatusServiceUnavailable, "AI cannot read images")
+	case err != nil:
+		utils.Logger.Logger.Warnw("ai completion failed", "op", "parse_image", "error", err)
+		return "", apiError(http.StatusBadGateway, "AI provider error")
+	}
+	return out, nil
+}
+
 // decodeJSON reads the first JSON object in a model reply (models sometimes wrap it in prose or a code fence).
 func decodeJSON(reply string, out any) error {
 	start, end := strings.Index(reply, "{"), strings.LastIndex(reply, "}")
@@ -70,11 +106,21 @@ func decodeJSON(reply string, out any) error {
 }
 
 func (s *aiService) ParseResume(ctx context.Context, req api.ParseResumeRequest) (*api.ParseResumeResponse, *models.ApiError) {
-	text := strings.TrimSpace(req.Text)
-	if text == "" {
-		return nil, apiError(http.StatusBadRequest, "text is empty")
+	var reply string
+	var apiErr *models.ApiError
+	if req.Image != nil {
+		img, bad := decodeImage(req.Image)
+		if bad != nil {
+			return nil, bad
+		}
+		reply, apiErr = s.completeImage(ctx, img)
+	} else {
+		text := strings.TrimSpace(req.Text)
+		if text == "" {
+			return nil, apiError(http.StatusBadRequest, "text is empty")
+		}
+		reply, apiErr = s.complete(ctx, "parse", parseSystem, "CV text:\n<<<\n"+text+"\n>>>")
 	}
-	reply, apiErr := s.complete(ctx, "parse", parseSystem, "CV text:\n<<<\n"+text+"\n>>>")
 	if apiErr != nil {
 		return nil, apiErr
 	}
