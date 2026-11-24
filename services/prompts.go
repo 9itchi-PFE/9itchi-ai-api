@@ -22,7 +22,7 @@ Reply with one JSON object and nothing else, with exactly these keys:
 Rules:
 - Copy what the CV says and never invent anything: no new facts, numbers, dates or skills. Leave a field empty when it is absent.
 - "headline" is the one-line title under the name (for example "Élève ingénieure en génie logiciel"), if the CV has one.
-- Internships and jobs go in "experience" ("kind" is how the CV describes it, such as "stage d'été" or "PFE"); academic and personal projects go in "projects" ("tech" lists the tools named for it).
+- Internships and jobs go in "experience" ("kind" is only the contract type, such as "stage d'été", "PFE", "CDI" or "Internship"; leave it empty when the CV does not name one, and never copy the job title into it); academic and personal projects go in "projects" ("tech" lists the tools named for it).
 - "skills" is every skill once; when the CV groups them (languages, frameworks, tools...) also fill "skill_groups" with the CV's own labels.
 - "languages": one entry per language, with its level after a colon when given, for example "Anglais: B2".
 - Any other section (clubs, awards, volunteering, interests) goes in "extra" with its title.

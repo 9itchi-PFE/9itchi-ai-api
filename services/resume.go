@@ -63,6 +63,9 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 			Start: truncate(e.Start, 30), End: truncate(e.End, 30),
 			Description: cleanList(e.Description, 30, 1000),
 		}
+		if strings.EqualFold(strings.TrimSpace(e.Kind), strings.TrimSpace(e.Title)) {
+			e.Kind = "" // the model sometimes copies the job title into the contract type
+		}
 		if e.Company != "" || e.Title != "" || len(e.Description) > 0 {
 			out.Experience = append(out.Experience, e)
 		}
