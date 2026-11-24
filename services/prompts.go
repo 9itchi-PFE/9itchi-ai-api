@@ -64,4 +64,3 @@ Rules:
 - "pair_ok": true only when the offer says a pair of students (binôme) can apply together.
 - "apply_email": the address to send applications to, if the offer gives one.
 - "location": the city in Tunisia (for example "Tunis", "Sfax", "Ariana"), or the location as written.`
-
