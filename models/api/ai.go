@@ -148,3 +148,35 @@ type MatchJobsRequest struct{}
 
 // DraftEmailRequest is the validated body of DraftEmail. Add binding tags as fields are defined.
 type DraftEmailRequest struct{}
+
+// MaxOfferTextBytes bounds the text of one offer sent to POST /ai/jobs/extract.
+const MaxOfferTextBytes = 40000
+
+// ExtractOfferRequest is an offer as found on a careers page or in a LinkedIn post: its text, and what the source already knows.
+type ExtractOfferRequest struct {
+	Text     string `json:"text" binding:"required"`
+	Title    string `json:"title" binding:"max=300"`
+	Company  string `json:"company" binding:"max=200"`
+	Location string `json:"location" binding:"max=200"`
+	// Today (YYYY-MM-DD) lets the model resolve « dès février » or « avant le 15 décembre » to dates.
+	Today string `json:"today" binding:"omitempty,datetime=2006-01-02"`
+}
+
+// ExtractedOffer is what the text says about the offer. Empty or null means the text does not say.
+type ExtractedOffer struct {
+	// IsPFE is true for a final-year internship (PFE, stage de fin d'études, end-of-studies internship).
+	IsPFE          bool     `json:"is_pfe"`
+	Title          string   `json:"title"`
+	Company        string   `json:"company"`
+	Location       string   `json:"location"`
+	Description    string   `json:"description"`
+	StipendTND     *int     `json:"stipend_tnd"`
+	DurationMonths *int     `json:"duration_months"`
+	WorkMode       string   `json:"work_mode"`
+	StartsOn       string   `json:"starts_on"`
+	ClosesOn       string   `json:"closes_on"`
+	Skills         []string `json:"skills"`
+	Topic          string   `json:"topic"`
+	PairOK         bool     `json:"pair_ok"`
+	ApplyEmail     string   `json:"apply_email"`
+}

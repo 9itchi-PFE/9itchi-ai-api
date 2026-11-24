@@ -81,3 +81,24 @@ func TestATSScoreHandler(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"score":50,"total":2,"matched":["Go"],"missing":["C"]}`, w.Body.String())
 }
+
+type fakeExtract struct {
+	services.AiService
+	got api.ExtractOfferRequest
+}
+
+func (f *fakeExtract) ExtractOffer(_ context.Context, r api.ExtractOfferRequest) (*api.ExtractedOffer, *models.ApiError) {
+	f.got = r
+	return &api.ExtractedOffer{IsPFE: true, Title: "T", Skills: []string{}}, nil
+}
+
+func TestExtractOfferHandler(t *testing.T) {
+	f := &fakeExtract{}
+	w := call(ExtractOffer(f), `{"text":"Stage PFE","company":"Novapay","today":"2026-11-24"}`)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "Novapay", f.got.Company)
+	assert.Contains(t, w.Body.String(), `"is_pfe":true`)
+	for _, body := range []string{`{}`, `{bad`, `{"text":"t","today":"24/11/2026"}`, `{"text":"t","title":"` + strings.Repeat("x", 301) + `"}`} {
+		assert.Equal(t, http.StatusBadRequest, call(ExtractOffer(f), body).Code, body)
+	}
+}

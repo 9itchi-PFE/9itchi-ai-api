@@ -94,3 +94,20 @@ func DraftEmail(svc services.AiService) gin.HandlerFunc {
 		c.JSON(http.StatusOK, result)
 	}
 }
+
+// ExtractOffer: POST /ai/jobs/extract (internal) an offer page or LinkedIn post -> PFE offer fields.
+func ExtractOffer(svc services.AiService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req api.ExtractOfferRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			models.FormatError(c, &models.ApiError{Code: http.StatusBadRequest, Error: err})
+			return
+		}
+		result, apiErr := svc.ExtractOffer(c.Request.Context(), req)
+		if apiErr != nil {
+			models.FormatError(c, apiErr)
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	}
+}
