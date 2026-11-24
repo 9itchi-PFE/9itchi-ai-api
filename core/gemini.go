@@ -51,14 +51,13 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 	body, _ := json.Marshal(map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]any{{"text": system}}},
 		"contents":          []map[string]any{{"role": "user", "parts": parts}},
+		// Every prompt asks for JSON; thinking tokens only add latency (about 4x slower on CV parsing).
+		"generationConfig": map[string]any{
+			"responseMimeType": "application/json",
+			"thinkingConfig":   map[string]any{"thinkingBudget": 0},
+		},
 	})
 	endpoint := strings.TrimRight(g.cfg.BaseURL, "/") + "/models/" + url.PathEscape(g.cfg.Model) + ":generateContent"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-goog-api-key", g.cfg.APIKey)
 	var out struct {
 		Candidates []struct {
 			Content struct {
@@ -68,7 +67,26 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 			} `json:"content"`
 		} `json:"candidates"`
 	}
-	if err := doJSON(g.http, req, &out); err != nil {
+	// Gemini answers 503 during demand spikes; one retry is usually enough.
+	var err error
+	for attempt := 0; attempt < 2; attempt++ {
+		var req *http.Request
+		req, err = http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("x-goog-api-key", g.cfg.APIKey)
+		if err = doJSON(g.http, req, &out); err == nil || err.Error() != "status 503" {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+	if err != nil {
 		return "", err
 	}
 	var sb strings.Builder
