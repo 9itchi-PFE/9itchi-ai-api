@@ -161,6 +161,24 @@ func TestParseResumeErrors(t *testing.T) {
 	}
 }
 
+func TestDraftEmail(t *testing.T) {
+	llm := &fakeLLM{reply: "```json\n" + `{"subject":" Candidature PFE ","body":" Bonjour, voici ma candidature. "}` + "\n```"}
+	res, apiErr := newSvc(llm).DraftEmail(context.Background(), "u1", api.DraftEmailRequest{JobTitle: "Stage React", Company: "Acme", CandidateSummary: "Ines, ENIS"})
+	require.Nil(t, apiErr)
+	out := res.(*api.DraftEmailResponse)
+	assert.Equal(t, "Candidature PFE", out.Subject)
+	assert.Equal(t, "Bonjour, voici ma candidature.", out.Body)
+	assert.Contains(t, llm.prompt, "Acme")
+
+	_, apiErr = newSvc(&fakeLLM{reply: `{"subject":"","body":""}`}).DraftEmail(context.Background(), "u1", api.DraftEmailRequest{JobTitle: "x"})
+	require.NotNil(t, apiErr)
+	assert.Equal(t, 502, apiErr.Code)
+
+	_, apiErr = newSvc(&fakeLLM{err: core.ErrNoProvider}).DraftEmail(context.Background(), "u1", api.DraftEmailRequest{JobTitle: "x"})
+	require.NotNil(t, apiErr)
+	assert.Equal(t, 503, apiErr.Code)
+}
+
 func TestRewriteSection(t *testing.T) {
 	llm := &fakeLLM{reply: `{"suggestions":["Développé en React la page de réservation, utilisée pour [NOMBRE] rendez-vous par mois.","","b","c","d"]}`}
 	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "page de réservation en React", JobTitle: "Stage React"})

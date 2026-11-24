@@ -146,8 +146,22 @@ type ATSScoreResponse struct {
 // MatchJobsRequest is the validated body of MatchJobs. Add binding tags as fields are defined.
 type MatchJobsRequest struct{}
 
-// DraftEmailRequest is the validated body of DraftEmail. Add binding tags as fields are defined.
-type DraftEmailRequest struct{}
+// DraftEmailRequest is the body of POST /ai/emails/draft: an application email for one offer.
+type DraftEmailRequest struct {
+	JobTitle       string `json:"job_title" binding:"required,max=300"`
+	Company        string `json:"company" binding:"max=200"`
+	JobDescription string `json:"job_description" binding:"max=20000"`
+	// CandidateSummary is a short text version of the CV (name, school, skills, experience).
+	CandidateSummary string `json:"candidate_summary" binding:"max=8000"`
+	Language         string `json:"language" binding:"omitempty,oneof=fr en ar"`
+	Tone             string `json:"tone" binding:"omitempty,oneof=formal friendly"`
+}
+
+// DraftEmailResponse is the drafted email (plain text body).
+type DraftEmailResponse struct {
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+}
 
 // MaxOfferTextBytes bounds the text of one offer sent to POST /ai/jobs/extract.
 const MaxOfferTextBytes = 40000

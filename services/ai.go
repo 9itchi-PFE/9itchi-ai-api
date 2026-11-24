@@ -191,6 +191,31 @@ func (s *aiService) MatchJobs(_ context.Context, _ api.MatchJobsRequest) (any, *
 	return nil, models.NotImplemented()
 }
 
-func (s *aiService) DraftEmail(_ context.Context, _ string, _ api.DraftEmailRequest) (any, *models.ApiError) {
-	return nil, models.NotImplemented()
+func (s *aiService) DraftEmail(ctx context.Context, _ string, req api.DraftEmailRequest) (any, *models.ApiError) {
+	lang := req.Language
+	if lang == "" {
+		lang = "fr"
+	}
+	tone := req.Tone
+	if tone == "" {
+		tone = "formal"
+	}
+	prompt := fmt.Sprintf("Language: %s\nTone: %s\nCompany: %s\nOffer title: %s\nOffer description:\n<<<\n%s\n>>>\nCandidate:\n<<<\n%s\n>>>",
+		lang, tone, strings.TrimSpace(req.Company), strings.TrimSpace(req.JobTitle),
+		strings.TrimSpace(req.JobDescription), strings.TrimSpace(req.CandidateSummary))
+	reply, apiErr := s.complete(ctx, "draft_email", draftEmailSystem, prompt)
+	if apiErr != nil {
+		return nil, apiErr
+	}
+	var parsed api.DraftEmailResponse
+	if err := decodeJSON(reply, &parsed); err != nil {
+		utils.Logger.Logger.Warnw("ai draft: unreadable reply", "error", err)
+		return nil, apiError(http.StatusBadGateway, "AI provider error")
+	}
+	parsed.Subject = truncate(strings.TrimSpace(parsed.Subject), 200)
+	parsed.Body = truncate(strings.TrimSpace(parsed.Body), 4000)
+	if parsed.Subject == "" || parsed.Body == "" {
+		return nil, apiError(http.StatusBadGateway, "AI provider error")
+	}
+	return &parsed, nil
 }
