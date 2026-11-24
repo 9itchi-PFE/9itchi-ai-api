@@ -1,13 +1,147 @@
 package api
 
-// ParseResumeRequest is the validated body of ParseResume. Add binding tags as fields are defined.
-type ParseResumeRequest struct{}
+// Limits on what the gateway accepts and returns.
+const (
+	MaxResumeTextLen = 60000
+	MaxRewriteLen    = 2000
+	MaxSuggestionLen = 400
+	MaxSuggestions   = 3
+)
 
-// RewriteSectionRequest is the validated body of RewriteSection. Add binding tags as fields are defined.
-type RewriteSectionRequest struct{}
+// ResumeContent mirrors resume-api's resumes.content schema (snake_case JSON).
+type ResumeContent struct {
+	Contact        Contact         `json:"contact"`
+	Summary        string          `json:"summary"`
+	Experience     []Experience    `json:"experience"`
+	Education      []Education     `json:"education"`
+	Projects       []Project       `json:"projects"`
+	Skills         []string        `json:"skills"`
+	SkillGroups    []SkillGroup    `json:"skill_groups"`
+	Languages      []string        `json:"languages"`
+	Certifications []Certification `json:"certifications"`
+	Extra          []ExtraSection  `json:"extra"`
+}
 
-// ATSScoreRequest is the validated body of ATSScore. Add binding tags as fields are defined.
-type ATSScoreRequest struct{}
+type Project struct {
+	Name        string   `json:"name"`
+	Tech        string   `json:"tech"`
+	Year        string   `json:"year"`
+	Description []string `json:"description"`
+}
+
+type SkillGroup struct {
+	Label string   `json:"label"`
+	Items []string `json:"items"`
+}
+
+// ExtraSection is any other section of the CV (clubs, awards, volunteering...).
+type ExtraSection struct {
+	Title string   `json:"title"`
+	Items []string `json:"items"`
+}
+
+type Contact struct {
+	Name     string   `json:"name"`
+	Headline string   `json:"headline"`
+	Email    string   `json:"email"`
+	Phone    string   `json:"phone"`
+	Location string   `json:"location"`
+	Links    []string `json:"links"`
+}
+
+type Experience struct {
+	Company     string   `json:"company"`
+	Title       string   `json:"title"`
+	Kind        string   `json:"kind"`
+	Location    string   `json:"location"`
+	Start       string   `json:"start"`
+	End         string   `json:"end"`
+	Description []string `json:"description"`
+}
+
+type Education struct {
+	School   string `json:"school"`
+	Degree   string `json:"degree"`
+	Location string `json:"location"`
+	Start    string `json:"start"`
+	End      string `json:"end"`
+}
+
+type Certification struct {
+	Name   string `json:"name"`
+	Issuer string `json:"issuer"`
+	Year   string `json:"year"`
+}
+
+// ParseResumeRequest is the body of POST /ai/resume/parse: the plain text extracted from an uploaded CV.
+// Either the text or an image (a photo or scan of the CV, base64, 10 MB at most) is given.
+type ParseResumeRequest struct {
+	Text  string      `json:"text" binding:"required_without=Image,max=60000"`
+	Image *ParseImage `json:"image" binding:"omitempty"`
+}
+
+// ParseImage is a picture of a CV.
+type ParseImage struct {
+	MediaType string `json:"media_type" binding:"required,oneof=image/jpeg image/png"`
+	Data      string `json:"data" binding:"required,max=14000000"`
+}
+
+// MaxImageBytes caps a decoded CV picture (the upload limit of resume-api).
+const MaxImageBytes = 10 * 1024 * 1024
+
+// ParseResumeResponse is the structured CV, its language (fr, en or ar), the sections that are missing and
+// what the reading changed (screen 1.2c « Ce qu'on a changé »).
+type ParseResumeResponse struct {
+	Content  ResumeContent `json:"content"`
+	Language string        `json:"language"`
+	Missing  []string      `json:"missing"`
+	Changes  ParseChanges  `json:"changes"`
+}
+
+// ParseChanges counts the lines rewritten to start with a past-tense verb and names the personal details
+// left out: age, birth_date, nationality, marital_status, full_address.
+type ParseChanges struct {
+	Rewritten int      `json:"rewritten"`
+	Removed   []string `json:"removed"`
+}
+
+// RemovableDetails are the personal details a CV should not carry (rule 2 of the CV check).
+var RemovableDetails = []string{"age", "birth_date", "nationality", "marital_status", "full_address"}
+
+// RewriteSectionRequest is the body of POST /ai/resume/rewrite.
+type RewriteSectionRequest struct {
+	// Section is "bullet" (one experience line) or "summary".
+	Section  string `json:"section" binding:"required,oneof=bullet summary"`
+	Text     string `json:"text" binding:"required,max=2000"`
+	Language string `json:"language" binding:"omitempty,oneof=fr en ar"`
+	JobTitle string `json:"job_title" binding:"max=200"`
+}
+
+// RewriteSectionResponse holds up to three suggestions; [NOMBRE] / [NUMBER] mark figures the student must fill in.
+type RewriteSectionResponse struct {
+	Suggestions []string `json:"suggestions"`
+}
+
+// ATSJob is the offer side of an ATS score.
+type ATSJob struct {
+	Title       string   `json:"title" binding:"max=300"`
+	Description string   `json:"description" binding:"max=100000"`
+	Skills      []string `json:"skills" binding:"max=30,dive,max=50"`
+}
+
+// ATSScoreRequest is the body of POST /ai/resume/ats-score.
+type ATSScoreRequest struct {
+	Resume ResumeContent `json:"resume"`
+	Job    ATSJob        `json:"job"`
+}
+
+// ATSScoreResponse compares the offer's skills with the CV: "2/4 compétences" on the offers screen.
+type ATSScoreResponse struct {
+	Score   int      `json:"score"`
+	Total   int      `json:"total"`
+	Matched []string `json:"matched"`
+	Missing []string `json:"missing"`
+}
 
 // MatchJobsRequest is the validated body of MatchJobs. Add binding tags as fields are defined.
 type MatchJobsRequest struct{}

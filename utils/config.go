@@ -20,6 +20,15 @@ type AppConfig struct {
 	// Peer service base URLs.
 	ResumeAPIURL string
 	JobAPIURL    string
+	// AIProviders is the fallback order (env AI_PROVIDERS, default "anthropic,openai").
+	// A provider joins the chain only when its API key is set. Never log the keys.
+	AIProviders      []string
+	AnthropicAPIKey  string
+	AnthropicModel   string
+	AnthropicBaseURL string
+	OpenAIAPIKey     string
+	OpenAIModel      string
+	OpenAIBaseURL    string
 }
 
 // LoadConfig loads configuration from environment variables.
@@ -34,6 +43,13 @@ func LoadConfig() AppConfig {
 		InternalAPIKeyRequired: getBoolWithDefault("INTERNAL_API_KEY_REQUIRED", true),
 		ResumeAPIURL:           getStringWithDefault("RESUME_API_URL", "http://9itchi-resume-api:8082"),
 		JobAPIURL:              getStringWithDefault("JOB_API_URL", "http://9itchi-job-api:8084"),
+		AIProviders:            splitList(getStringWithDefault("AI_PROVIDERS", "anthropic,openai")),
+		AnthropicAPIKey:        getStringWithDefault("ANTHROPIC_API_KEY", ""),
+		AnthropicModel:         getStringWithDefault("ANTHROPIC_MODEL", ""),
+		AnthropicBaseURL:       getStringWithDefault("ANTHROPIC_BASE_URL", ""),
+		OpenAIAPIKey:           getStringWithDefault("OPENAI_API_KEY", ""),
+		OpenAIModel:            getStringWithDefault("OPENAI_MODEL", ""),
+		OpenAIBaseURL:          getStringWithDefault("OPENAI_BASE_URL", ""),
 	}
 }
 
@@ -71,4 +87,14 @@ func getIntWithDefault(key string, defaultValue int) int {
 func getBoolWithDefault(key string, defaultValue bool) bool {
 	viper.SetDefault(key, defaultValue)
 	return viper.GetBool(key)
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
