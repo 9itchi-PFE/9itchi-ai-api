@@ -38,7 +38,7 @@ func NewLlamaExtract(apiKey, baseURL, tier string) *LlamaExtract {
 		http: &http.Client{Timeout: 60 * time.Second}, poll: 2 * time.Second}
 }
 
-// Extract uploads the file, runs the extraction and waits for the result (at most about 3 minutes).
+// Extract uploads the file, runs the extraction and waits for the result (at most 150 s).
 func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte, schema map[string]any, system string) (string, error) {
 	fileID, err := l.upload(ctx, filename, data)
 	if err != nil {
@@ -62,7 +62,7 @@ func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte
 	if job.ID == "" {
 		return "", errors.New("no job id")
 	}
-	deadline := time.Now().Add(3 * time.Minute)
+	deadline := time.Now().Add(150 * time.Second)
 	for time.Now().Before(deadline) {
 		var st struct {
 			Status        string          `json:"status"`
