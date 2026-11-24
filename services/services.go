@@ -33,8 +33,8 @@ func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Ser
 // NewProviderChain builds the fallback chain in AI_PROVIDERS order, keeping only providers whose key is set.
 func NewProviderChain(config utils.AppConfig, factory core.ProviderFactory) core.Chain {
 	cfgs := map[string]core.ProviderConfig{
-		"anthropic": {APIKey: config.AnthropicAPIKey, Model: config.AnthropicModel, BaseURL: config.AnthropicBaseURL},
-		"openai":    {APIKey: config.OpenAIAPIKey, Model: config.OpenAIModel, BaseURL: config.OpenAIBaseURL},
+		"gemini": {APIKey: config.GeminiAPIKey, Model: config.GeminiModel, BaseURL: config.GeminiBaseURL},
+		"openai": {APIKey: config.OpenAIAPIKey, Model: config.OpenAIModel, BaseURL: config.OpenAIBaseURL},
 	}
 	var chain core.Chain
 	for _, name := range config.AIProviders {

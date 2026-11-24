@@ -6,7 +6,7 @@ Port `8083`, health `/health`. Parse, rewrite and ATS score are implemented; mat
 
 ## AI providers
 
-`AI_PROVIDERS` (default `anthropic,openai`) is the fallback order. A provider joins the chain only when its key is set: `ANTHROPIC_API_KEY` (model `ANTHROPIC_MODEL`, default `claude-sonnet-5-5`), `OPENAI_API_KEY` + `OPENAI_MODEL` (any OpenAI-compatible API through `OPENAI_BASE_URL`). With no provider, the AI routes answer `503 AI unavailable`; when every provider fails, `502 AI provider error` (details are only logged, never the CV text).
+`AI_PROVIDERS` (default `gemini,openai`) is the fallback order. A provider joins the chain only when its key is set: `GEMINI_API_KEY` (model `GEMINI_MODEL`, default `gemini-flash-latest`), `OPENAI_API_KEY` + `OPENAI_MODEL` (any OpenAI-compatible API through `OPENAI_BASE_URL`). With no provider, the AI routes answer `503 AI unavailable`; when every provider fails, `502 AI provider error` (details are only logged, never the CV text).
 
 ## Behaviour
 

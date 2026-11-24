@@ -47,19 +47,18 @@ func TestChainFallsBack(t *testing.T) {
 	assert.Error(t, err)
 }
 
-func TestAnthropicComplete(t *testing.T) {
+func TestGeminiComplete(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/v1/messages", r.URL.Path)
-		assert.Equal(t, "k", r.Header.Get("x-api-key"))
-		assert.Equal(t, anthropicVersion, r.Header.Get("anthropic-version"))
+		assert.Equal(t, "/models/m:generateContent", r.URL.Path)
+		assert.Equal(t, "k", r.Header.Get("x-goog-api-key"))
 		var body map[string]any
 		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
-		assert.Equal(t, "m", body["model"])
-		assert.Equal(t, "sys", body["system"])
-		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"hello "},{"type":"text","text":"world"}]}`))
+		sys := body["systemInstruction"].(map[string]any)["parts"].([]any)[0].(map[string]any)
+		assert.Equal(t, "sys", sys["text"])
+		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"hello "},{"text":"world"}]}}]}`))
 	}))
 	defer srv.Close()
-	out, err := NewAnthropic(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).Complete(context.Background(), "sys", "hi")
+	out, err := NewGemini(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).Complete(context.Background(), "sys", "hi")
 	require.NoError(t, err)
 	assert.Equal(t, "hello world", out)
 }
@@ -70,7 +69,7 @@ func TestProviderErrorsHideBodies(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":"the prompt said: secret cv text"}`))
 	}))
 	defer srv.Close()
-	_, err := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv.URL}).Complete(context.Background(), "s", "p")
+	_, err := NewGemini(ProviderConfig{APIKey: "k", BaseURL: srv.URL}).Complete(context.Background(), "s", "p")
 	assert.EqualError(t, err, "status 429")
 	_, err = NewOpenAI(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).Complete(context.Background(), "s", "p")
 	assert.EqualError(t, err, "status 429")
@@ -118,14 +117,14 @@ func TestChainCompleteImageSkipsTextOnlyProviders(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNoProvider)
 }
 
-func TestAnthropicAndOpenAISendTheImage(t *testing.T) {
-	var anthropicBody, openaiBody string
+func TestGeminiAndOpenAISendTheImage(t *testing.T) {
+	var geminiBody, openaiBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b := new(strings.Builder)
 		_, _ = io.Copy(b, r.Body)
-		if r.URL.Path == "/v1/messages" {
-			anthropicBody = b.String()
-			_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
+		if strings.HasSuffix(r.URL.Path, ":generateContent") {
+			geminiBody = b.String()
+			_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}`))
 			return
 		}
 		openaiBody = b.String()
@@ -133,11 +132,11 @@ func TestAnthropicAndOpenAISendTheImage(t *testing.T) {
 	}))
 	defer srv.Close()
 	img := Image{MediaType: "image/jpeg", Data: []byte{1, 2, 3}}
-	out, err := NewAnthropic(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).CompleteImage(context.Background(), "s", "read", img)
+	out, err := NewGemini(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).CompleteImage(context.Background(), "s", "read", img)
 	require.NoError(t, err)
 	assert.Equal(t, "ok", out)
-	assert.Contains(t, anthropicBody, `"source":{"data":"AQID","media_type":"image/jpeg","type":"base64"}`)
-	assert.Contains(t, anthropicBody, `"text":"read"`)
+	assert.Contains(t, geminiBody, `"inlineData":{"data":"AQID","mimeType":"image/jpeg"}`)
+	assert.Contains(t, geminiBody, `"text":"read"`)
 
 	_, err = NewOpenAI(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).CompleteImage(context.Background(), "s", "read", img)
 	require.NoError(t, err)
@@ -146,6 +145,6 @@ func TestAnthropicAndOpenAISendTheImage(t *testing.T) {
 
 func TestDefaultProvidersKnowsBoth(t *testing.T) {
 	f := DefaultProviders()
-	assert.Equal(t, "anthropic", f["anthropic"](ProviderConfig{}).Name())
+	assert.Equal(t, "gemini", f["gemini"](ProviderConfig{}).Name())
 	assert.Equal(t, "openai", f["openai"](ProviderConfig{}).Name())
 }

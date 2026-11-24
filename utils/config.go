@@ -20,15 +20,15 @@ type AppConfig struct {
 	// Peer service base URLs.
 	ResumeAPIURL string
 	JobAPIURL    string
-	// AIProviders is the fallback order (env AI_PROVIDERS, default "anthropic,openai").
+	// AIProviders is the fallback order (env AI_PROVIDERS, default "gemini,openai").
 	// A provider joins the chain only when its API key is set. Never log the keys.
-	AIProviders      []string
-	AnthropicAPIKey  string
-	AnthropicModel   string
-	AnthropicBaseURL string
-	OpenAIAPIKey     string
-	OpenAIModel      string
-	OpenAIBaseURL    string
+	AIProviders   []string
+	GeminiAPIKey  string
+	GeminiModel   string
+	GeminiBaseURL string
+	OpenAIAPIKey  string
+	OpenAIModel   string
+	OpenAIBaseURL string
 }
 
 // LoadConfig loads configuration from environment variables.
@@ -43,10 +43,10 @@ func LoadConfig() AppConfig {
 		InternalAPIKeyRequired: getBoolWithDefault("INTERNAL_API_KEY_REQUIRED", true),
 		ResumeAPIURL:           getStringWithDefault("RESUME_API_URL", "http://9itchi-resume-api:8082"),
 		JobAPIURL:              getStringWithDefault("JOB_API_URL", "http://9itchi-job-api:8084"),
-		AIProviders:            splitList(getStringWithDefault("AI_PROVIDERS", "anthropic,openai")),
-		AnthropicAPIKey:        getStringWithDefault("ANTHROPIC_API_KEY", ""),
-		AnthropicModel:         getStringWithDefault("ANTHROPIC_MODEL", ""),
-		AnthropicBaseURL:       getStringWithDefault("ANTHROPIC_BASE_URL", ""),
+		AIProviders:            splitList(getStringWithDefault("AI_PROVIDERS", "gemini,openai")),
+		GeminiAPIKey:           getStringWithDefault("GEMINI_API_KEY", ""),
+		GeminiModel:            getStringWithDefault("GEMINI_MODEL", ""),
+		GeminiBaseURL:          getStringWithDefault("GEMINI_BASE_URL", ""),
 		OpenAIAPIKey:           getStringWithDefault("OPENAI_API_KEY", ""),
 		OpenAIModel:            getStringWithDefault("OPENAI_MODEL", ""),
 		OpenAIBaseURL:          getStringWithDefault("OPENAI_BASE_URL", ""),

@@ -1,0 +1,88 @@
+package core
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+const (
+	geminiDefaultBase  = "https://generativelanguage.googleapis.com/v1beta"
+	geminiDefaultModel = "gemini-flash-latest"
+)
+
+// Gemini calls the Google Gemini generateContent API.
+type Gemini struct {
+	cfg  ProviderConfig
+	http *http.Client
+}
+
+func NewGemini(cfg ProviderConfig) *Gemini {
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = geminiDefaultBase
+	}
+	if cfg.Model == "" {
+		cfg.Model = geminiDefaultModel
+	}
+	return &Gemini{cfg: cfg, http: &http.Client{Timeout: 60 * time.Second}}
+}
+
+func (g *Gemini) Name() string { return "gemini" }
+
+func (g *Gemini) Complete(ctx context.Context, system, prompt string) (string, error) {
+	return g.send(ctx, system, []map[string]any{{"text": prompt}})
+}
+
+// CompleteImage sends the image as an inline data part before the prompt.
+func (g *Gemini) CompleteImage(ctx context.Context, system, prompt string, img Image) (string, error) {
+	return g.send(ctx, system, []map[string]any{
+		{"inlineData": map[string]string{"mimeType": img.MediaType, "data": base64.StdEncoding.EncodeToString(img.Data)}},
+		{"text": prompt},
+	})
+}
+
+func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any) (string, error) {
+	body, _ := json.Marshal(map[string]any{
+		"systemInstruction": map[string]any{"parts": []map[string]any{{"text": system}}},
+		"contents":          []map[string]any{{"role": "user", "parts": parts}},
+	})
+	endpoint := strings.TrimRight(g.cfg.BaseURL, "/") + "/models/" + url.PathEscape(g.cfg.Model) + ":generateContent"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-goog-api-key", g.cfg.APIKey)
+	var out struct {
+		Candidates []struct {
+			Content struct {
+				Parts []struct {
+					Text string `json:"text"`
+				} `json:"parts"`
+			} `json:"content"`
+		} `json:"candidates"`
+	}
+	if err := doJSON(g.http, req, &out); err != nil {
+		return "", err
+	}
+	var sb strings.Builder
+	if len(out.Candidates) > 0 {
+		for _, p := range out.Candidates[0].Content.Parts {
+			sb.WriteString(p.Text)
+		}
+	}
+	if sb.Len() == 0 {
+		return "", errors.New("empty completion")
+	}
+	return sb.String(), nil
+}
+
+func (g *Gemini) Embed(context.Context, string) ([]float32, error) {
+	return nil, ErrNotSupported
+}

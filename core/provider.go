@@ -37,8 +37,8 @@ type ProviderFactory map[string]func(cfg ProviderConfig) LLMProvider
 // DefaultProviders lists the providers the gateway knows, by name.
 func DefaultProviders() ProviderFactory {
 	return ProviderFactory{
-		"anthropic": func(cfg ProviderConfig) LLMProvider { return NewAnthropic(cfg) },
-		"openai":    func(cfg ProviderConfig) LLMProvider { return NewOpenAI(cfg) },
+		"gemini": func(cfg ProviderConfig) LLMProvider { return NewGemini(cfg) },
+		"openai": func(cfg ProviderConfig) LLMProvider { return NewOpenAI(cfg) },
 	}
 }
 

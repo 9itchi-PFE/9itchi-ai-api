@@ -211,7 +211,7 @@ func TestATSScore(t *testing.T) {
 }
 
 func TestNewProviderChain(t *testing.T) {
-	cfg := utils.AppConfig{AIProviders: []string{"openai", "anthropic", "unknown"}, AnthropicAPIKey: "a", OpenAIAPIKey: "o", OpenAIModel: "m"}
+	cfg := utils.AppConfig{AIProviders: []string{"openai", "gemini", "unknown"}, GeminiAPIKey: "g", OpenAIAPIKey: "o", OpenAIModel: "m"}
 	chain := NewProviderChain(cfg, core.DefaultProviders())
 	require.Len(t, chain.Providers, 2)
 	assert.Equal(t, "openai", chain.Providers[0].Name(), "AI_PROVIDERS order is kept")
@@ -219,7 +219,7 @@ func TestNewProviderChain(t *testing.T) {
 	cfg.OpenAIAPIKey = ""
 	chain = NewProviderChain(cfg, core.DefaultProviders())
 	require.Len(t, chain.Providers, 1, "a provider without key is skipped")
-	assert.Equal(t, "anthropic", chain.Providers[0].Name())
+	assert.Equal(t, "gemini", chain.Providers[0].Name())
 
-	assert.Empty(t, NewProviderChain(utils.AppConfig{AIProviders: []string{"anthropic"}}, core.DefaultProviders()).Providers)
+	assert.Empty(t, NewProviderChain(utils.AppConfig{AIProviders: []string{"gemini"}}, core.DefaultProviders()).Providers)
 }
