@@ -51,10 +51,10 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 	body, _ := json.Marshal(map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]any{{"text": system}}},
 		"contents":          []map[string]any{{"role": "user", "parts": parts}},
-		// Every prompt asks for JSON; thinking tokens only add latency (about 4x slower on CV parsing).
+		// Every prompt asks for JSON; minimal thinking keeps latency low (thinkingBudget 0 is rejected by Gemini 3 models).
 		"generationConfig": map[string]any{
 			"responseMimeType": "application/json",
-			"thinkingConfig":   map[string]any{"thinkingBudget": 0},
+			"thinkingConfig":   map[string]any{"thinkingLevel": "minimal"},
 		},
 	})
 	endpoint := strings.TrimRight(g.cfg.BaseURL, "/") + "/models/" + url.PathEscape(g.cfg.Model) + ":generateContent"
