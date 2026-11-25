@@ -1,24 +1,30 @@
-# 9itchi Ai API
+# 9itchi AI API
+Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job match, offer and PFE-book extraction. Port 8083. No database, no RabbitMQ, no quotas (callers count them).
 
-Role-less AI gateway: resume parsing, text rewriting, ATS scoring, job matching, email drafting. Provider fallback chain.
+## Conventions (shared by every 9itchi Go service)
+- `handlers/` thin (validate, authorize, call service, JSON) -> `services/` all logic, returns `(T, *models.ApiError)`. `repositories/` holds only in-memory state here. Error body `{"error": "..."}`.
+- Auth: every route is internal, `x-api-key` (`INTERNAL_API_KEY`), blocked by nginx.
+- Env only, validated in `utils/config.go`. Common: `PORT`, `ENVIRONMENT`, `ITCHI_SECRET_KEY`, `ITCHI_ENCRYPTION_KEY`, `INTERNAL_API_KEY`, `INTERNAL_API_KEY_REQUIRED`. Never log tokens, CV text or images.
+- Tests: `{resource}_test.go`, testify, func-field fakes (no testify/mock), success + error paths. No integration tests.
+- Check: `gofmt -l .; go build ./... && go vet ./... && go test ./...`; `golangci-lint run`.
 
-## Stack
-Go, Gin, no database (stateless), Viper config, Zap logger. Peers over HTTP (`pkg/`): resume, job.
+## Routes (all `POST`, internal)
+- `/ai/resume/parse`, `/ai/resume/rewrite` (resume-api); `/ai/resume/ats-score` (deterministic skill match, no LLM).
+- `/ai/emails/draft`, `/ai/jobs/match` (email-api).
+- `/ai/jobs/extract`, `/ai/books/extract` (job-api).
 
-## Layout
-`main.go`, `app/` (init order: config, repositories, services, router), `router/` (routes + middleware), `handlers/` (thin) -> `services/` (logic) -> `repositories/` (no database: it only holds what the services share), `core/` (interfaces/factories), `models/{api,db,mapping}`, `pkg/` (peer clients), `utils/` (config, logger).
+## Providers
+- `core.ProviderFactory` = `map[string]func(ProviderConfig) LLMProvider`: `gemini`, `openai`. Provider joins the `Chain` only if its key is set; order = `AI_PROVIDERS` (default `gemini,openai`). `Chain`: `Complete`, `CompleteImage` (vision), `Embed`.
+- `core/llamaindex.go`: LlamaIndex Extract tried first for CV parse (if `LLAMA_CLOUD_API_KEY`), chain as fallback.
+- Errors: 503 `AI unavailable` (no provider) or `AI cannot read images`; 502 `AI provider error` (all failed).
+- Env: `AI_PROVIDERS`, `GEMINI_API_KEY|MODEL|BASE_URL`, `OPENAI_API_KEY|MODEL|BASE_URL`, `LLAMA_CLOUD_API_KEY|BASE_URL`, `LLAMA_EXTRACT_TIER` (default `cost_effective`). No key needed at boot.
 
-Entities: none (stateless).
+## Domain rules
+- Replies sanitized to downstream limits: `cleanContent` (resume-api), `cleanOffer`, `cleanBook` (job-api). First JSON object decoded, tolerating fences and prose.
+- Images: base64, size cap (413 `image too large`), content must match declared type.
+- Job match: level derived locally from score; out-of-range score or empty answer = error, never a guess.
+- Book extraction: topics citing pages the model was not given are dropped; caller splits long books; capped by `maxBookTopics`.
 
-## Rules
-- Every endpoint: validate inputs -> authorize caller -> execute via service -> respond JSON. No business logic in handlers.
-- Services return `(T, *models.ApiError)`; repos return plain errors; services wrap with a status code. Error body is always `{"error": "message"}`.
-- Users are referenced by their UUID `id` (JWT claim `id`). JWT claims: `id`, `email`, `role`, `typ`, `exp`. Header `Authorization: Bearer <AES-GCM encrypted HS256 JWT>`.
-- This service has no database: the rule below about DB calls, migrations and transactions applies to the other services, not here.
-- Every DB call uses a context with a deadline (`repositories.QueryTimeout`). Schema and indexes live in `migrations/*.sql` (goose, embedded, run at startup). Multi-table writes use `Store.WithTx`. Never select blob columns in list queries.
-- Nil-check optional nested fields. Never log passwords, tokens, Gmail tokens or PII. Secrets and URLs only from env.
-- `AuthMiddleware` validates the encrypted JWT (access tokens only); internal routes need `x-api-key`.
-- Tests: `{resource}_test.go`, testify, mock dependencies, cover success and error paths. Write the test with the implementation.
-
-## Commands
-`go build ./... && go test ./...`, `golangci-lint run`, `go run main.go` (port 8083), `docker build -t 9itchi-ai-api .`.
+## Gotchas
+- `pkg/resume` and `pkg/job` clients are unused stubs.
+- Real-model quality (match score, book import) still to judge after deployment.
