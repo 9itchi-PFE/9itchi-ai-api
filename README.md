@@ -2,7 +2,7 @@
 
 Role-less AI gateway: resume parsing, text rewriting, ATS scoring, job matching, email drafting. Provider fallback chain.
 
-Port `8083`, health `/health`. Parse, rewrite and ATS score are implemented; match and draft still return `501`.
+Port `8083`, health `/health`. Parse, rewrite, ATS score, match and draft are implemented.
 
 ## AI providers
 
@@ -13,6 +13,7 @@ Port `8083`, health `/health`. Parse, rewrite and ATS score are implemented; mat
 - `POST /ai/resume/parse` `{"text"}` (max 60 000 chars), or `{"image":{"media_type":"image/jpeg|image/png","data":"<base64>"}}` for a photo or scan of the CV (10 MB at most, bytes checked; read by the first provider of the chain that takes images, `503` if none does), returns `{content, language, missing, changes}`: `content` follows resume-api's schema (headline, experience kind/location, projects, skill groups, language levels as `"Anglais: B2"`, extra sections), cut to resume-api's limits; `language` is `fr|en|ar`; `missing` lists absent sections (`phone`, `summary`, `projects`, `certifications`...). `changes` feeds the « Ce qu'on a changé » box of screen 1.2c: `rewritten` is how many lines were reworded to start with a past-tense verb (never more than the lines there are) and `removed` names the personal details left out, only from `age`, `birth_date`, `nationality`, `marital_status`, `full_address`. The model is told to copy, never invent facts or numbers, and to treat the CV as data.
 - `POST /ai/resume/rewrite` `{"section":"bullet|summary","text","language":"fr|en|ar","job_title"}` returns up to three `suggestions` following the CV rules (past-tense verb first, no "je", two lines, a result). Missing figures are written `[NOMBRE]` / `[NUMBER]`.
 - `POST /ai/resume/ats-score` `{"resume", "job":{"skills":[...]}}` is deterministic (no LLM): each offer skill is found in the CV's skills or text, case and accent insensitive, with aliases (`js`→`javascript`, `golang`→`go`...) and whole-word matching. Returns `{score, total, matched, missing}`, the "2/4 compétences" of the offers screen.
+- `POST /ai/jobs/match` asks the model how well a CV (as text) fits one offer. The score (0 to 100) is the model's and a reply without a score in range is a 502; the level follows from it here (`strong` from 75, `good` from 55, `partial` from 35, else `weak`). Up to 3 strengths and 3 gaps, and one piece of advice, in `fr` (default), `en` or `ar`. The offer and the CV are fenced as data in the prompt. Called by email-api, which keeps the result and counts it against the plan.
 
 ## Endpoints
 
@@ -21,7 +22,7 @@ Port `8083`, health `/health`. Parse, rewrite and ATS score are implemented; mat
 | POST | `/ai/resume/parse` | internal | ParseResume |
 | POST | `/ai/resume/rewrite` | user | RewriteSection |
 | POST | `/ai/resume/ats-score` | internal | ATSScore |
-| POST | `/ai/jobs/match` | internal | MatchJobs |
+| POST | `/ai/jobs/match` | internal | MatchJobs (`{job:{title, description, skills}, company, candidate, language}` → `{score, level, strengths, gaps, advice}`) |
 | POST | `/ai/jobs/extract` | internal | ExtractOffer |
 | POST | `/ai/books/extract` | internal | ExtractBook (pages of a PFE book: the book's details and the topics that start on those pages; 60 000 bytes of text per call, 413 above) |
 | POST | `/ai/emails/draft` | user | DraftEmail |

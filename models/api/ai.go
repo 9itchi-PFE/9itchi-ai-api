@@ -143,8 +143,41 @@ type ATSScoreResponse struct {
 	Missing []string `json:"missing"`
 }
 
-// MatchJobsRequest is the validated body of MatchJobs. Add binding tags as fields are defined.
-type MatchJobsRequest struct{}
+// MatchJobsRequest is the body of POST /ai/jobs/match: how well one CV fits one offer.
+type MatchJobsRequest struct {
+	Job ATSJob `json:"job" binding:"required"`
+	// Company is the name of the company that publishes the offer.
+	Company string `json:"company" binding:"max=200"`
+	// Candidate is a short text version of the CV (school, skills, experience, projects).
+	Candidate string `json:"candidate" binding:"required,max=8000"`
+	Language  string `json:"language" binding:"omitempty,oneof=fr en ar"`
+}
+
+// Match levels, from the score: strong (75 and up), good (55), partial (35), weak (below).
+const (
+	MatchStrong  = "strong"
+	MatchGood    = "good"
+	MatchPartial = "partial"
+	MatchWeak    = "weak"
+)
+
+// MaxMatchItems and MaxMatchItemLen cap the lists of a match; MaxAdviceLen caps the advice.
+const (
+	MaxMatchItems   = 3
+	MaxMatchItemLen = 160
+	MaxAdviceLen    = 300
+)
+
+// MatchJobsResponse says how well the CV fits the offer, in the requested language: a score out of 100, its
+// level, what in the CV answers the offer, what the offer asks that the CV does not show, and one thing to put
+// forward when applying.
+type MatchJobsResponse struct {
+	Score     int      `json:"score"`
+	Level     string   `json:"level"`
+	Strengths []string `json:"strengths"`
+	Gaps      []string `json:"gaps"`
+	Advice    string   `json:"advice"`
+}
 
 // DraftEmailRequest is the body of POST /ai/emails/draft: an application email for one offer.
 type DraftEmailRequest struct {
