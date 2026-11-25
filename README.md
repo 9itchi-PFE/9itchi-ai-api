@@ -20,12 +20,12 @@ Port `8083`, health `/health`. Parse, rewrite, ATS score, match and draft are im
 | Method | Path | Access | Handler |
 |---|---|---|---|
 | POST | `/ai/resume/parse` | internal | ParseResume |
-| POST | `/ai/resume/rewrite` | user | RewriteSection |
+| POST | `/ai/resume/rewrite` | internal | RewriteSection (called by resume-api, which counts it against the plan) |
 | POST | `/ai/resume/ats-score` | internal | ATSScore |
 | POST | `/ai/jobs/match` | internal | MatchJobs (`{job:{title, description, skills}, company, candidate, language}` → `{score, level, strengths, gaps, advice}`) |
 | POST | `/ai/jobs/extract` | internal | ExtractOffer |
 | POST | `/ai/books/extract` | internal | ExtractBook (pages of a PFE book: the book's details and the topics that start on those pages; 60 000 bytes of text per call, 413 above) |
-| POST | `/ai/emails/draft` | user | DraftEmail |
+| POST | `/ai/emails/draft` | internal | DraftEmail (called by email-api, which counts it against the plan) |
 
 ## Run
 
