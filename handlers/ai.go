@@ -111,3 +111,20 @@ func ExtractOffer(svc services.AiService) gin.HandlerFunc {
 		c.JSON(http.StatusOK, result)
 	}
 }
+
+// ExtractBook: POST /ai/books/extract (internal) pages of a PFE book -> the book and the topics that start on them.
+func ExtractBook(svc services.AiService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req api.ExtractBookRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			models.FormatError(c, &models.ApiError{Code: http.StatusBadRequest, Error: err})
+			return
+		}
+		result, apiErr := svc.ExtractBook(c.Request.Context(), req)
+		if apiErr != nil {
+			models.FormatError(c, apiErr)
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	}
+}

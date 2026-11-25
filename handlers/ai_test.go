@@ -102,3 +102,25 @@ func TestExtractOfferHandler(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, call(ExtractOffer(f), body).Code, body)
 	}
 }
+
+type fakeBook struct {
+	services.AiService
+	got api.ExtractBookRequest
+}
+
+func (f *fakeBook) ExtractBook(_ context.Context, r api.ExtractBookRequest) (*api.ExtractedBook, *models.ApiError) {
+	f.got = r
+	return &api.ExtractedBook{Company: "Novapay", Topics: []api.ExtractedTopic{{Title: "T", Skills: []string{}}}}, nil
+}
+
+func TestExtractBookHandler(t *testing.T) {
+	f := &fakeBook{}
+	w := call(ExtractBook(f), `{"company":"Novapay","today":"2026-11-24","pages":[{"page":3,"text":"Sujet NP-01"}]}`)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, 3, f.got.Pages[0].Page)
+	assert.Contains(t, w.Body.String(), `"topics":[{"ref":""`)
+	for _, body := range []string{`{}`, `{bad`, `{"pages":[]}`, `{"pages":[{"page":0,"text":"t"}]}`, `{"pages":[{"page":501,"text":"t"}]}`,
+		`{"pages":[{"page":1,"text":"t"}],"today":"24/11/2026"}`} {
+		assert.Equal(t, http.StatusBadRequest, call(ExtractBook(f), body).Code, body)
+	}
+}

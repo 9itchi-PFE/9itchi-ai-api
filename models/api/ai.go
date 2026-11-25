@@ -194,3 +194,55 @@ type ExtractedOffer struct {
 	PairOK         bool     `json:"pair_ok"`
 	ApplyEmail     string   `json:"apply_email"`
 }
+
+// MaxBookTextBytes bounds the text of the pages sent in one call to POST /ai/books/extract; a longer book is sent
+// in several calls.
+const MaxBookTextBytes = 60000
+
+// BookPage is the text of one page of a PFE book.
+type BookPage struct {
+	Page int    `json:"page" binding:"required,min=1,max=500"`
+	Text string `json:"text"`
+}
+
+// ExtractBookRequest is a run of pages of a PFE book: the document where a company lists all its PFE topics.
+type ExtractBookRequest struct {
+	Pages []BookPage `json:"pages" binding:"required,min=1,max=120,dive"`
+	// Company is the company when the admin already gave it.
+	Company string `json:"company" binding:"max=200"`
+	// Today (YYYY-MM-DD) lets the model resolve « dès février » to a date.
+	Today string `json:"today" binding:"omitempty,datetime=2006-01-02"`
+}
+
+// ExtractedTopic is one topic of the book. Empty or null means the pages do not say.
+type ExtractedTopic struct {
+	// Ref is the reference the book gives the topic (« NP-01 », « Sujet 3 »).
+	Ref string `json:"ref"`
+	// Page is the page the topic starts on.
+	Page *int `json:"page"`
+	// Places is how many students the topic takes.
+	Places         *int     `json:"places"`
+	Title          string   `json:"title"`
+	Description    string   `json:"description"`
+	Location       string   `json:"location"`
+	StipendTND     *int     `json:"stipend_tnd"`
+	DurationMonths *int     `json:"duration_months"`
+	WorkMode       string   `json:"work_mode"`
+	StartsOn       string   `json:"starts_on"`
+	ClosesOn       string   `json:"closes_on"`
+	Skills         []string `json:"skills"`
+	Topic          string   `json:"topic"`
+	PairOK         bool     `json:"pair_ok"`
+	ApplyEmail     string   `json:"apply_email"`
+}
+
+// ExtractedBook is what the pages say about the book and the topics they hold.
+type ExtractedBook struct {
+	Company string           `json:"company"`
+	Title   string           `json:"title"`
+	Sector  string           `json:"sector"`
+	City    string           `json:"city"`
+	Summary string           `json:"summary"`
+	Year    *int             `json:"year"`
+	Topics  []ExtractedTopic `json:"topics"`
+}
