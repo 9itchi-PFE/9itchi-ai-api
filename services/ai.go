@@ -26,7 +26,7 @@ type AiService interface {
 	// POST /ai/resume/ats-score: skills of the offer found in the CV (deterministic, no LLM)
 	ATSScore(ctx context.Context, req api.ATSScoreRequest) (*api.ATSScoreResponse, *models.ApiError)
 	// POST /ai/jobs/match: embeddings-based job matching
-	MatchJobs(ctx context.Context, req api.MatchJobsRequest) (any, *models.ApiError)
+	MatchJobs(ctx context.Context, req api.MatchJobsRequest) (*api.MatchJobsResponse, *models.ApiError)
 	// POST /ai/jobs/extract: an offer page or LinkedIn post -> PFE offer fields
 	ExtractOffer(ctx context.Context, req api.ExtractOfferRequest) (*api.ExtractedOffer, *models.ApiError)
 	// POST /ai/books/extract: pages of a PFE book -> the book and the topics that start on them
@@ -229,8 +229,55 @@ func (s *aiService) ATSScore(_ context.Context, req api.ATSScoreRequest) (*api.A
 	return scoreSkills(req.Resume, req.Job), nil
 }
 
-func (s *aiService) MatchJobs(_ context.Context, _ api.MatchJobsRequest) (any, *models.ApiError) {
-	return nil, models.NotImplemented()
+// MatchJobs asks the model how well a CV fits an offer. The score is the model's; the level follows from it here,
+// so the same score always reads the same. Lists and advice are trimmed and capped; a reply without a score in
+// range, or with nothing to say, is an error rather than a guess.
+func (s *aiService) MatchJobs(ctx context.Context, req api.MatchJobsRequest) (*api.MatchJobsResponse, *models.ApiError) {
+	lang := req.Language
+	if lang == "" {
+		lang = "fr"
+	}
+	prompt := fmt.Sprintf("Language: %s\nCompany: %s\nOffer title: %s\nOffer skills: %s\nOffer description:\n<<<\n%s\n>>>\nCandidate CV:\n<<<\n%s\n>>>",
+		lang, strings.TrimSpace(req.Company), strings.TrimSpace(req.Job.Title), strings.Join(cleanList(req.Job.Skills, 30, 50), ", "),
+		truncate(req.Job.Description, 12000), strings.TrimSpace(req.Candidate))
+	reply, apiErr := s.complete(ctx, "match_job", matchJobSystem, prompt)
+	if apiErr != nil {
+		return nil, apiErr
+	}
+	var parsed struct {
+		Score     *int     `json:"score"`
+		Strengths []string `json:"strengths"`
+		Gaps      []string `json:"gaps"`
+		Advice    string   `json:"advice"`
+	}
+	if err := decodeJSON(reply, &parsed); err != nil || parsed.Score == nil || *parsed.Score < 0 || *parsed.Score > 100 {
+		utils.Logger.Logger.Warnw("ai match: unreadable reply", "error", err)
+		return nil, apiError(http.StatusBadGateway, "AI provider error")
+	}
+	out := &api.MatchJobsResponse{
+		Score:     *parsed.Score,
+		Level:     matchLevel(*parsed.Score),
+		Strengths: cleanList(parsed.Strengths, api.MaxMatchItems, api.MaxMatchItemLen),
+		Gaps:      cleanList(parsed.Gaps, api.MaxMatchItems, api.MaxMatchItemLen),
+		Advice:    truncate(parsed.Advice, api.MaxAdviceLen),
+	}
+	if len(out.Strengths) == 0 && len(out.Gaps) == 0 {
+		return nil, apiError(http.StatusBadGateway, "AI provider error")
+	}
+	return out, nil
+}
+
+func matchLevel(score int) string {
+	switch {
+	case score >= 75:
+		return api.MatchStrong
+	case score >= 55:
+		return api.MatchGood
+	case score >= 35:
+		return api.MatchPartial
+	default:
+		return api.MatchWeak
+	}
 }
 
 func (s *aiService) DraftEmail(ctx context.Context, _ string, req api.DraftEmailRequest) (any, *models.ApiError) {

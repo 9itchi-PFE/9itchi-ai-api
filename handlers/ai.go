@@ -61,7 +61,7 @@ func ATSScore(svc services.AiService) gin.HandlerFunc {
 	}
 }
 
-// MatchJobs: POST /ai/jobs/match (internal) embeddings-based job matching.
+// MatchJobs: POST /ai/jobs/match (internal) how well one CV fits one offer: score, strengths, gaps, advice.
 func MatchJobs(svc services.AiService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req api.MatchJobsRequest
