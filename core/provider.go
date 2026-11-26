@@ -30,6 +30,25 @@ type ProviderConfig struct {
 	APIKey  string
 	Model   string
 	BaseURL string
+	// Key, when set and non-empty, overrides APIKey (the token an admin set from the dashboard).
+	Key func() string
+	// Usage, when set, receives the tokens (or documents) a successful call consumed.
+	Usage func(amount int64)
+}
+
+func (c ProviderConfig) key() string {
+	if c.Key != nil {
+		if k := c.Key(); k != "" {
+			return k
+		}
+	}
+	return c.APIKey
+}
+
+func (c ProviderConfig) report(amount int64) {
+	if c.Usage != nil && amount > 0 {
+		c.Usage(amount)
+	}
 }
 
 type ProviderFactory map[string]func(cfg ProviderConfig) LLMProvider
@@ -45,6 +64,8 @@ func DefaultProviders() ProviderFactory {
 var (
 	// ErrNoProvider means no provider is configured: the service answers 503.
 	ErrNoProvider = errors.New("no AI provider configured")
+	// ErrNoKey means a provider has no API key right now (neither env nor admin token): the chain skips it.
+	ErrNoKey = errors.New("no API key")
 	// ErrNotSupported is returned by a provider that cannot do the requested operation.
 	ErrNotSupported = errors.New("operation not supported by this provider")
 )
@@ -67,7 +88,13 @@ func (c Chain) Complete(ctx context.Context, system, prompt string) (string, err
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
+		if errors.Is(err, ErrNoKey) {
+			continue
+		}
 		errs = append(errs, fmt.Sprintf("%s: %v", p.Name(), err))
+	}
+	if len(errs) == 0 {
+		return "", ErrNoProvider
 	}
 	return "", fmt.Errorf("all AI providers failed: %s", strings.Join(errs, "; "))
 }
@@ -90,6 +117,9 @@ func (c Chain) CompleteImage(ctx context.Context, system, prompt string, img Ima
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
+		if errors.Is(err, ErrNoKey) {
+			continue
+		}
 		errs = append(errs, fmt.Sprintf("%s: %v", p.Name(), err))
 	}
 	if len(errs) == 0 {
@@ -111,7 +141,13 @@ func (c Chain) Embed(ctx context.Context, text string) ([]float32, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		if errors.Is(err, ErrNoKey) {
+			continue
+		}
 		errs = append(errs, fmt.Sprintf("%s: %v", p.Name(), err))
+	}
+	if len(errs) == 0 {
+		return nil, ErrNoProvider
 	}
 	return nil, fmt.Errorf("all AI providers failed: %s", strings.Join(errs, "; "))
 }
