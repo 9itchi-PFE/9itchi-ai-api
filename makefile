@@ -1,4 +1,4 @@
-.PHONY: build test lint run docker
+.PHONY: build test lint run docker eval
 
 build:
 	go build ./...
@@ -14,3 +14,7 @@ run:
 
 docker:
 	docker build -t 9itchi-ai-api .
+
+# Asks the real providers every case of eval/cases (+ eval/cases/private); needs GEMINI_API_KEY and/or OPENAI_API_KEY.
+eval:
+	go run ./cmd/eval

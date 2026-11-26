@@ -1,0 +1,54 @@
+[
+  {
+    "id": "parse-01",
+    "op": "parse",
+    "note": "CV texte classique en français.",
+    "input": {
+      "text": "YASMINE TRABELSI\nÉlève ingénieure en génie logiciel\nyasmine.trabelsi@exemple.tn · +216 20 000 000 · Sfax\n\nFORMATION\nENIS — Cycle ingénieur génie logiciel, 2022 – 2027\n\nEXPÉRIENCE\nStagiaire développeuse web — Agence web, Sfax — Juillet – Août 2025\n- Refonte d'un portail client en React et TypeScript\n- API REST en Node.js (Express), tests Jest\n\nPROJETS\nRéservation de salles — React, Firebase (2024)\n\nCOMPÉTENCES\nReact, TypeScript, Node.js, Express, SQL, Git, Docker\n\nLANGUES\nArabe, français, anglais (B2)"
+    },
+    "expect": {
+      "name": "Yasmine Trabelsi",
+      "email": "yasmine.trabelsi@exemple.tn",
+      "skills_include": [
+        "React",
+        "TypeScript",
+        "Node.js"
+      ]
+    }
+  },
+  {
+    "id": "parse-02",
+    "op": "parse",
+    "note": "CV en anglais, compétences groupées.",
+    "input": {
+      "text": "Karim Mejri\nData science student — karim.mejri@exemple.tn — Tunis\n\nEducation\nESPRIT, Engineering degree in computer science (2022-2027)\n\nExperience\nData analyst intern, Retail company, Tunis — Summer 2025\n• Built a sales dashboard with Power BI and Python (pandas)\n\nSkills\nLanguages: Python, SQL\nML: scikit-learn, XGBoost\nTools: Power BI, Git, Spark"
+    },
+    "expect": {
+      "name": "Karim Mejri",
+      "email": "karim.mejri@exemple.tn",
+      "skills_include": [
+        "Python",
+        "SQL",
+        "scikit-learn",
+        "Power BI"
+      ]
+    }
+  },
+  {
+    "id": "parse-03",
+    "op": "parse",
+    "note": "CV avec des données personnelles à écarter (âge, situation familiale).",
+    "input": {
+      "text": "Sami Gharbi\nNé le 03/04/2003 — Célibataire — Nationalité tunisienne\nsami.gharbi@exemple.tn — Sousse\n\nFormation : ENISo, ingénieur électronique (2022-2027)\nStage 2025 : capteur connecté STM32, LoRa\nCompétences : C, C++, STM32, FreeRTOS, ESP32, MQTT"
+    },
+    "expect": {
+      "name": "Sami Gharbi",
+      "email": "sami.gharbi@exemple.tn",
+      "skills_include": [
+        "C",
+        "STM32",
+        "FreeRTOS"
+      ]
+    }
+  }
+]
