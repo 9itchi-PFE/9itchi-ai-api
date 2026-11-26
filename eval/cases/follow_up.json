@@ -1,0 +1,51 @@
+[
+  {
+    "id": "follow_up-01",
+    "op": "follow_up",
+    "note": "Relance après 8 jours, avec le premier email.",
+    "input": {
+      "job_title": "Stage PFE développeur front-end React",
+      "company": "Talan Lab Sfax (fictive)",
+      "language": "fr",
+      "tone": "formal",
+      "previous_email": "Subject: Candidature – Stage PFE développeur front-end React\n\nMadame, Monsieur,\n\nÉlève ingénieure en génie logiciel à l'ENIS, je vous propose ma candidature pour le stage React. Lors de mon stage chez une agence web, j'ai refondu un portail client en React et TypeScript. Je serais ravie d'en discuter.\n\nCordialement,\nYasmine Trabelsi",
+      "days_since": 8
+    },
+    "expect": {
+      "language": "fr",
+      "words": [
+        50,
+        125
+      ],
+      "mentions": [
+        "Talan Lab"
+      ],
+      "absent": [
+        "sans réponse de votre part",
+        "relance urgente"
+      ]
+    }
+  },
+  {
+    "id": "follow_up-02",
+    "op": "follow_up",
+    "note": "Relance d'une candidature faite sur le site (pas de premier email), en anglais.",
+    "input": {
+      "job_title": "Stage PFE DevOps / cloud",
+      "company": "Carthage Cloud (fictive)",
+      "language": "en",
+      "tone": "formal",
+      "days_since": 10
+    },
+    "expect": {
+      "language": "en",
+      "words": [
+        50,
+        125
+      ],
+      "mentions": [
+        "Carthage Cloud"
+      ]
+    }
+  }
+]

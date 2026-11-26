@@ -6,3 +6,6 @@
 .idea/
 .vscode/
 .gitnexus/
+eval/report.md
+eval/cases/private/*
+!eval/cases/private/.gitkeep

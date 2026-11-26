@@ -30,6 +30,9 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 - Rewrite response always carries `warnings` (never blocks): `new_numbers` (digits absent from the original), `too_long` (>1.8x words, original >=5 words). Prompt forbids invented skills, metrics, titles, seniority.
 - Book extraction: topics citing pages the model was not given are dropped; caller splits long books; capped by `maxBookTopics`.
 
+## Quality evaluation
+- `eval/` (checks, pure, unit-tested) + `cmd/eval` (`make eval`): 21 synthetic cases in `eval/cases/*.json` (match, draft, follow_up, parse, book); real CVs only in `eval/cases/private/` (gitignored), report `eval/report.md` (gitignored). Add a case when a prompt changes.
+
 ## Gotchas
 - `pkg/resume` and `pkg/job` clients are unused stubs.
 - Real-model quality (match score, book import) still to judge after deployment.

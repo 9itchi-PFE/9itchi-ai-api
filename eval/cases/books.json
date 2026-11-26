@@ -1,0 +1,93 @@
+[
+  {
+    "id": "book-01",
+    "op": "book",
+    "note": "Book simple, un sujet par page.",
+    "input": {
+      "pages": [
+        {
+          "page": 1,
+          "text": "PFE BOOK 2027\nNovapay Systems (fictive) — Fintech, Sfax\nNous accueillons 12 stagiaires PFE cette année."
+        },
+        {
+          "page": 2,
+          "text": "Sujet NP-01 — Synchronisation hors ligne de l'application mobile\nDescription : concevoir un module de synchronisation pour l'application Android.\nCompétences : Kotlin, Room, REST\nDurée : 6 mois — 2 stagiaires — début 3 février 2027\nContact : pfe@novapay.example"
+        },
+        {
+          "page": 3,
+          "text": "Sujet NP-02 — Détection de fraude par apprentissage automatique\nDescription : modèle de détection des transactions suspectes.\nCompétences : Python, scikit-learn, SQL\nDurée : 6 mois — 1 stagiaire — Tunis"
+        },
+        {
+          "page": 4,
+          "text": "Sujet NP-03 — Tableau de bord temps réel des paiements\nCompétences : React, WebSocket, Grafana\nDurée : 4 à 6 mois"
+        }
+      ],
+      "today": "2026-11-26"
+    },
+    "expect": {
+      "company": "Novapay",
+      "refs": [
+        "NP-01",
+        "NP-02",
+        "NP-03"
+      ]
+    }
+  },
+  {
+    "id": "book-02",
+    "op": "book",
+    "note": "Le sommaire liste les sujets ; ils sont détaillés plus loin (pages 5 à 7).",
+    "input": {
+      "pages": [
+        {
+          "page": 1,
+          "text": "Medina Electronics (fictive)\nCatalogue des sujets de PFE — Session 2027\nSommaire : ME-1 Compteur LoRa, ME-2 Banc de test automatisé, ME-3 Vision industrielle"
+        },
+        {
+          "page": 5,
+          "text": "ME-1 Compteur d'eau connecté LoRaWAN\nFirmware STM32 sous FreeRTOS, optimisation énergétique.\nProfil : génie électrique / embarqué. 6 mois, Sousse."
+        },
+        {
+          "page": 6,
+          "text": "ME-2 Banc de test automatisé\nAutomatiser les tests de cartes électroniques (Python, LabVIEW).\nProfil : électronique, informatique industrielle."
+        },
+        {
+          "page": 7,
+          "text": "ME-3 Vision industrielle\nDétection de défauts sur ligne de production (OpenCV, deep learning).\n2 stagiaires."
+        }
+      ],
+      "today": "2026-11-26"
+    },
+    "expect": {
+      "company": "Medina Electronics",
+      "refs": [
+        "ME-1",
+        "ME-2",
+        "ME-3"
+      ]
+    }
+  },
+  {
+    "id": "book-03",
+    "op": "book",
+    "note": "Plusieurs sujets sur une même page, références « Sujet n ».",
+    "input": {
+      "pages": [
+        {
+          "page": 1,
+          "text": "Carthage Cloud (fictive) — Offres de stage PFE 2027\nPôle Infrastructure\nSujet 1 : Plateforme d'observabilité\nMettre en place Prometheus, Loki et Grafana pour 40 microservices.\nSujet 2 : Déploiement GitOps\nArgo CD et Kubernetes pour les environnements de recette.\nPôle Data\nSujet 3 : Lac de données\nIngestion Spark et stockage objet, 6 mois."
+        }
+      ],
+      "today": "2026-11-26",
+      "company": "Carthage Cloud"
+    },
+    "expect": {
+      "company": "Carthage Cloud",
+      "refs": [
+        "Sujet 1",
+        "Sujet 2",
+        "Sujet 3"
+      ]
+    }
+  }
+]
