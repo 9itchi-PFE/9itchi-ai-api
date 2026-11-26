@@ -298,7 +298,12 @@ func (s *aiService) DraftEmail(ctx context.Context, _ string, req api.DraftEmail
 	if goal := strings.TrimSpace(req.Goal); goal != "" {
 		prompt += fmt.Sprintf("\nGoal of the email:\n<<<\n%s\n>>>", goal)
 	}
-	reply, apiErr := s.complete(ctx, "draft_email", draftEmailSystem, prompt)
+	system, name := draftEmailSystem, "draft_email"
+	if req.Kind == "follow_up" {
+		system, name = followUpSystem, "follow_up_email"
+		prompt += fmt.Sprintf("\nDays since the first email: %d\nFirst email:\n<<<\n%s\n>>>", req.DaysSince, strings.TrimSpace(req.PreviousEmail))
+	}
+	reply, apiErr := s.complete(ctx, name, system, prompt)
 	if apiErr != nil {
 		return nil, apiErr
 	}

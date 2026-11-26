@@ -211,6 +211,11 @@ type DraftEmailRequest struct {
 	// Goal is what the student wants from this email (the Recruiter Radar goal: an internship, a call...); the letter is written
 	// to serve it rather than quote it.
 	Goal string `json:"goal" binding:"max=500"`
+	// Kind is "follow_up" for the follow-up of an application with no answer; empty (or "application") is a first
+	// email. PreviousEmail is that first email (subject and body), DaysSince how long ago it left.
+	Kind          string `json:"kind" binding:"omitempty,oneof=application follow_up"`
+	PreviousEmail string `json:"previous_email" binding:"max=12000"`
+	DaysSince     int    `json:"days_since" binding:"min=0,max=3650"`
 }
 
 // DraftEmailResponse is the drafted email (plain text body).
