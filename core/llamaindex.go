@@ -35,10 +35,11 @@ func NewLlamaExtract(apiKey, baseURL, tier string) *LlamaExtract {
 		tier = "cost_effective"
 	}
 	return &LlamaExtract{apiKey: apiKey, base: strings.TrimRight(baseURL, "/"), tier: tier,
-		http: &http.Client{Timeout: 60 * time.Second}, poll: 2 * time.Second}
+		http: &http.Client{Timeout: 60 * time.Second}, poll: time.Second}
 }
 
-// Extract uploads the file, runs the extraction and waits for the result (at most 150 s).
+// Extract uploads the file, runs the extraction and waits for the result (at most 70 s, so the caller's fallback
+// to the LLM chain still fits in resume-api's two-minute reading budget).
 func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte, schema map[string]any, system string) (string, error) {
 	fileID, err := l.upload(ctx, filename, data)
 	if err != nil {
@@ -62,7 +63,7 @@ func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte
 	if job.ID == "" {
 		return "", errors.New("no job id")
 	}
-	deadline := time.Now().Add(150 * time.Second)
+	deadline := time.Now().Add(70 * time.Second)
 	for time.Now().Before(deadline) {
 		var st struct {
 			Status        string          `json:"status"`
