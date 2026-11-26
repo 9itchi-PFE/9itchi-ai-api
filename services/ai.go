@@ -208,7 +208,7 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 		utils.Logger.Logger.Warnw("ai rewrite: unreadable reply", "error", err)
 		return nil, apiError(http.StatusBadGateway, "AI provider error")
 	}
-	out := &api.RewriteSectionResponse{Suggestions: []string{}}
+	out := &api.RewriteSectionResponse{Suggestions: []string{}, Warnings: []string{}}
 	for _, sug := range parsed.Suggestions {
 		sug = strings.TrimSpace(sug)
 		if sug == "" {
@@ -222,6 +222,7 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 	if len(out.Suggestions) == 0 {
 		return nil, apiError(http.StatusBadGateway, "AI provider error")
 	}
+	out.Warnings = rewriteWarnings(text, out.Suggestions)
 	return out, nil
 }
 
@@ -249,6 +250,7 @@ func (s *aiService) MatchJobs(ctx context.Context, req api.MatchJobsRequest) (*a
 		Strengths []string `json:"strengths"`
 		Gaps      []string `json:"gaps"`
 		Advice    string   `json:"advice"`
+		Keywords  []string `json:"keywords"`
 	}
 	if err := decodeJSON(reply, &parsed); err != nil || parsed.Score == nil || *parsed.Score < 0 || *parsed.Score > 100 {
 		utils.Logger.Logger.Warnw("ai match: unreadable reply", "error", err)
@@ -264,6 +266,7 @@ func (s *aiService) MatchJobs(ctx context.Context, req api.MatchJobsRequest) (*a
 	if len(out.Strengths) == 0 && len(out.Gaps) == 0 {
 		return nil, apiError(http.StatusBadGateway, "AI provider error")
 	}
+	out.Keywords, out.KeywordCoverage = matchKeywords(cleanKeywords(parsed.Keywords), req.Candidate)
 	return out, nil
 }
 
