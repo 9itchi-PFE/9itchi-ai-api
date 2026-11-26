@@ -117,9 +117,17 @@ type RewriteSectionRequest struct {
 	JobTitle string `json:"job_title" binding:"max=200"`
 }
 
+// Rewrite warning codes: a suggestion holds a number the original does not, or is much longer than the original.
+const (
+	WarnNewNumbers = "new_numbers"
+	WarnTooLong    = "too_long"
+)
+
 // RewriteSectionResponse holds up to three suggestions; [NOMBRE] / [NUMBER] mark figures the student must fill in.
+// Warnings (always present, possibly empty) flag suggestions that may not be true to the original; nothing is blocked.
 type RewriteSectionResponse struct {
 	Suggestions []string `json:"suggestions"`
+	Warnings    []string `json:"warnings"`
 }
 
 // ATSJob is the offer side of an ATS score.
@@ -166,17 +174,29 @@ const (
 	MaxMatchItems   = 3
 	MaxMatchItemLen = 160
 	MaxAdviceLen    = 300
+	// MaxKeywords and MaxKeywordLen cap the offer keywords the model returns.
+	MaxKeywords   = 15
+	MaxKeywordLen = 40
 )
+
+// MatchKeywords splits the offer's keywords by whether the CV mentions them, both in the order of the offer.
+type MatchKeywords struct {
+	Matched []string `json:"matched"`
+	Missing []string `json:"missing"`
+}
 
 // MatchJobsResponse says how well the CV fits the offer, in the requested language: a score out of 100, its
 // level, what in the CV answers the offer, what the offer asks that the CV does not show, and one thing to put
-// forward when applying.
+// forward when applying. Keywords are terms copied from the offer, matched against the CV in Go (not by the model);
+// KeywordCoverage is matched / total as 0 to 100 (0 without keywords).
 type MatchJobsResponse struct {
-	Score     int      `json:"score"`
-	Level     string   `json:"level"`
-	Strengths []string `json:"strengths"`
-	Gaps      []string `json:"gaps"`
-	Advice    string   `json:"advice"`
+	Score           int           `json:"score"`
+	Level           string        `json:"level"`
+	Strengths       []string      `json:"strengths"`
+	Gaps            []string      `json:"gaps"`
+	Advice          string        `json:"advice"`
+	Keywords        MatchKeywords `json:"keywords"`
+	KeywordCoverage int           `json:"keyword_coverage"`
 }
 
 // DraftEmailRequest is the body of POST /ai/emails/draft: an application email for one offer.
