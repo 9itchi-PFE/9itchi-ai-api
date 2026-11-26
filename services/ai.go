@@ -295,6 +295,9 @@ func (s *aiService) DraftEmail(ctx context.Context, _ string, req api.DraftEmail
 	prompt := fmt.Sprintf("Language: %s\nTone: %s\nCompany: %s\nOffer title: %s\nOffer description:\n<<<\n%s\n>>>\nCandidate:\n<<<\n%s\n>>>",
 		lang, tone, strings.TrimSpace(req.Company), strings.TrimSpace(req.JobTitle),
 		strings.TrimSpace(req.JobDescription), strings.TrimSpace(req.CandidateSummary))
+	if goal := strings.TrimSpace(req.Goal); goal != "" {
+		prompt += fmt.Sprintf("\nGoal of the email:\n<<<\n%s\n>>>", goal)
+	}
 	reply, apiErr := s.complete(ctx, "draft_email", draftEmailSystem, prompt)
 	if apiErr != nil {
 		return nil, apiErr
