@@ -35,6 +35,7 @@ func initializeRoutes(r *gin.Engine, services *services.Services) {
 		internalGroup.POST("/ai/jobs/match", handlers.MatchJobs(services.Ai))
 		internalGroup.POST("/ai/jobs/extract", handlers.ExtractOffer(services.Ai))
 		internalGroup.POST("/ai/books/extract", handlers.ExtractBook(services.Ai))
+		internalGroup.GET("/internal/health/ai", handlers.AIHealth(services.Ai))
 	}
 
 	// Fallback

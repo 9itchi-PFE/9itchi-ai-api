@@ -1,5 +1,7 @@
 package api
 
+import "time"
+
 // Limits on what the gateway accepts and returns.
 const (
 	MaxResumeTextLen = 60000
@@ -306,4 +308,12 @@ type ExtractedBook struct {
 	Summary string           `json:"summary"`
 	Year    *int             `json:"year"`
 	Topics  []ExtractedTopic `json:"topics"`
+}
+
+// AIHealthResponse is GET /internal/health/ai: ConsecutiveFailures is how many provider calls failed in a row since
+// the last one that worked (0 when the last one worked); the times are null until such a call happened.
+type AIHealthResponse struct {
+	ConsecutiveFailures int        `json:"consecutive_failures"`
+	LastSuccessAt       *time.Time `json:"last_success_at"`
+	LastFailureAt       *time.Time `json:"last_failure_at"`
 }

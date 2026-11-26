@@ -12,6 +12,7 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 - `/ai/resume/parse`, `/ai/resume/rewrite` (resume-api); `/ai/resume/ats-score` (deterministic skill match, no LLM).
 - `/ai/emails/draft`, `/ai/jobs/match` (email-api).
 - `/ai/jobs/extract`, `/ai/books/extract` (job-api).
+- `GET /internal/health/ai` (the watch, `9itchi-deployment` Gatus): `consecutive_failures` since the last provider call that worked (no provider = every call fails), `last_success_at`, `last_failure_at`; in memory, per instance.
 
 ## Providers
 - `core.ProviderFactory` = `map[string]func(ProviderConfig) LLMProvider`: `gemini`, `openai`. Provider joins the `Chain` only if its key is set; order = `AI_PROVIDERS` (default `gemini,openai`). `Chain`: `Complete`, `CompleteImage` (vision), `Embed`.
