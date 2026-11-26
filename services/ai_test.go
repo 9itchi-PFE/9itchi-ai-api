@@ -290,3 +290,17 @@ func TestMatchJobs(t *testing.T) {
 	assert.Equal(t, api.MatchWeak, res.Level)
 	assert.Contains(t, llm.prompt, "Language: en")
 }
+
+func TestRewriteSectionQuantify(t *testing.T) {
+	llm := &fakeLLM{reply: `{"suggestions":["Développé un module C++ d'alerte.","Développé un module C++ d'alerte pour [NOMBRE] terminaux.","Réduit de 30 % les arrêts."]}`}
+	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "Développé un module C++ d'alerte.", Goal: api.GoalQuantify})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{"Développé un module C++ d'alerte pour [NOMBRE] terminaux.", "Réduit de 30 % les arrêts."}, res.Suggestions)
+	assert.Equal(t, rewriteBulletSystem+rewriteQuantifyRule, llm.system)
+
+	// No suggestion shows a figure: all are kept, the client offers to edit the line instead.
+	llm = &fakeLLM{reply: `{"suggestions":["Développé un module C++ d'alerte."]}`}
+	res, apiErr = newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "t", Goal: api.GoalQuantify})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{"Développé un module C++ d'alerte."}, res.Suggestions)
+}

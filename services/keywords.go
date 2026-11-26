@@ -149,3 +149,20 @@ func rewriteWarnings(original string, suggestions []string) []string {
 	}
 	return out
 }
+
+// figureRe is what the CV check (resume-api rule quantified_results) counts as a figure in a line.
+var figureRe = regexp.MustCompile(`\d|\[NOMBRE\]|\[NUMBER\]`)
+
+// withFigure keeps the suggestions that show a figure, in order; none does: all are kept, the caller decides.
+func withFigure(suggestions []string) []string {
+	var with []string
+	for _, s := range suggestions {
+		if figureRe.MatchString(s) {
+			with = append(with, s)
+		}
+	}
+	if len(with) == 0 {
+		return suggestions
+	}
+	return with
+}

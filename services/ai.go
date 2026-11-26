@@ -198,6 +198,9 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 	if req.Section == "summary" {
 		system = rewriteSummarySystem
 	}
+	if req.Goal == api.GoalQuantify {
+		system += rewriteQuantifyRule
+	}
 	prompt := fmt.Sprintf("Language: %s\nTarget internship: %s\nText:\n<<<\n%s\n>>>", lang, strings.TrimSpace(req.JobTitle), text)
 	reply, apiErr := s.complete(ctx, "rewrite", system, prompt)
 	if apiErr != nil {
@@ -221,6 +224,9 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 	}
 	if len(out.Suggestions) == 0 {
 		return nil, apiError(http.StatusBadGateway, "AI provider error")
+	}
+	if req.Goal == api.GoalQuantify {
+		out.Suggestions = withFigure(out.Suggestions)
 	}
 	out.Warnings = rewriteWarnings(text, out.Suggestions)
 	return out, nil
