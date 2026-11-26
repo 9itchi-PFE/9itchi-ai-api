@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"9itchi-ai-api/core"
+	"9itchi-ai-api/pkg/statistics"
 	"9itchi-ai-api/models/api"
 	"9itchi-ai-api/repositories"
 	"9itchi-ai-api/utils"
@@ -230,16 +231,16 @@ func TestATSScore(t *testing.T) {
 
 func TestNewProviderChain(t *testing.T) {
 	cfg := utils.AppConfig{AIProviders: []string{"openai", "gemini", "unknown"}, GeminiAPIKey: "g", OpenAIAPIKey: "o", OpenAIModel: "m"}
-	chain := NewProviderChain(cfg, core.DefaultProviders())
+	chain := NewProviderChain(cfg, core.DefaultProviders(), nil)
 	require.Len(t, chain.Providers, 2)
 	assert.Equal(t, "openai", chain.Providers[0].Name(), "AI_PROVIDERS order is kept")
 
 	cfg.OpenAIAPIKey = ""
-	chain = NewProviderChain(cfg, core.DefaultProviders())
+	chain = NewProviderChain(cfg, core.DefaultProviders(), nil)
 	require.Len(t, chain.Providers, 1, "a provider without key is skipped")
 	assert.Equal(t, "gemini", chain.Providers[0].Name())
 
-	assert.Empty(t, NewProviderChain(utils.AppConfig{AIProviders: []string{"gemini"}}, core.DefaultProviders()).Providers)
+	assert.Empty(t, NewProviderChain(utils.AppConfig{AIProviders: []string{"gemini"}}, core.DefaultProviders(), nil).Providers)
 }
 
 func TestMatchJobs(t *testing.T) {
@@ -283,4 +284,10 @@ func TestMatchJobs(t *testing.T) {
 	require.Nil(t, apiErr)
 	assert.Equal(t, api.MatchWeak, res.Level)
 	assert.Contains(t, llm.prompt, "Language: en")
+}
+
+func TestNewProviderChainWithTrackerKeepsKeylessProviders(t *testing.T) {
+	tracker := statistics.New("http://127.0.0.1:1", "k")
+	chain := NewProviderChain(utils.AppConfig{AIProviders: []string{"gemini", "openai"}}, core.DefaultProviders(), tracker)
+	assert.Len(t, chain.Providers, 2, "an admin can set the token later")
 }

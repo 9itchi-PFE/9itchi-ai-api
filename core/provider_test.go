@@ -148,3 +148,31 @@ func TestDefaultProvidersKnowsBoth(t *testing.T) {
 	assert.Equal(t, "gemini", f["gemini"](ProviderConfig{}).Name())
 	assert.Equal(t, "openai", f["openai"](ProviderConfig{}).Name())
 }
+
+func TestProviderUsesAdminKeyAndReportsTokens(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "admin-key", r.Header.Get("x-goog-api-key"))
+		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"hi"}]}}],"usageMetadata":{"totalTokenCount":42}}`))
+	}))
+	defer srv.Close()
+	var used int64
+	cfg := ProviderConfig{APIKey: "env-key", Model: "m", BaseURL: srv.URL,
+		Key: func() string { return "admin-key" }, Usage: func(n int64) { used += n }}
+	_, err := NewGemini(cfg).Complete(context.Background(), "s", "p")
+	require.NoError(t, err)
+	assert.Equal(t, int64(42), used)
+}
+
+func TestKeylessProviderIsSkippedNotFailed(t *testing.T) {
+	keyless := NewGemini(ProviderConfig{Model: "m"})
+	_, err := keyless.Complete(context.Background(), "s", "p")
+	assert.ErrorIs(t, err, ErrNoKey)
+
+	good := &fakeProvider{name: "b", out: "ok"}
+	out, err := Chain{Providers: []LLMProvider{keyless, good}}.Complete(context.Background(), "s", "p")
+	require.NoError(t, err)
+	assert.Equal(t, "ok", out)
+
+	_, err = Chain{Providers: []LLMProvider{keyless}}.Complete(context.Background(), "s", "p")
+	assert.ErrorIs(t, err, ErrNoProvider, "only keyless providers still answers 503")
+}

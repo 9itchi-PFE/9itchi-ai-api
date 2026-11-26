@@ -17,7 +17,8 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 - `core.ProviderFactory` = `map[string]func(ProviderConfig) LLMProvider`: `gemini`, `openai`. Provider joins the `Chain` only if its key is set; order = `AI_PROVIDERS` (default `gemini,openai`). `Chain`: `Complete`, `CompleteImage` (vision), `Embed`.
 - `core/llamaindex.go`: LlamaIndex Extract tried first for CV parse (if `LLAMA_CLOUD_API_KEY`), chain as fallback.
 - Errors: 503 `AI unavailable` (no provider) or `AI cannot read images`; 502 `AI provider error` (all failed).
-- Env: `AI_PROVIDERS`, `GEMINI_API_KEY|MODEL|BASE_URL`, `OPENAI_API_KEY|MODEL|BASE_URL`, `LLAMA_CLOUD_API_KEY|BASE_URL`, `LLAMA_EXTRACT_TIER` (default `cost_effective`). No key needed at boot.
+- Env: `AI_PROVIDERS`, `GEMINI_API_KEY|MODEL|BASE_URL`, `OPENAI_API_KEY|MODEL|BASE_URL`, `LLAMA_CLOUD_API_KEY|BASE_URL`, `LLAMA_EXTRACT_TIER` (default `cost_effective`), `STATISTICS_API_URL` (empty = tracker off). No key needed at boot.
+- Credit tracker: with `STATISTICS_API_URL` set, each successful call reports its tokens (Gemini `totalTokenCount`, OpenAI `total_tokens`) or 1 document (LlamaIndex) to statistics-api `/internal/integrations/:provider/usage` (async, never fails a call), and the token an admin set there overrides the env key (`pkg/statistics`, cached 1 min). A provider without any key is skipped per call (`ErrNoKey`); only keyless providers = 503.
 
 ## Domain rules
 - Replies sanitized to downstream limits: `cleanContent` (resume-api), `cleanOffer`, `cleanBook` (job-api). First JSON object decoded, tolerating fences and prose.
