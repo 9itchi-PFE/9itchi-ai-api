@@ -24,6 +24,30 @@ type LlamaExtract struct {
 	tier   string
 	http   *http.Client
 	poll   time.Duration
+	// key overrides apiKey when it returns a value (the token an admin set); usage receives one per extraction.
+	key   func() string
+	usage func(int64)
+}
+
+// WithTracking lets an admin-set token override the env key and reports each extraction to the credit tracker.
+func (l *LlamaExtract) WithTracking(key func() string, usage func(int64)) *LlamaExtract {
+	l.key, l.usage = key, usage
+	return l
+}
+
+func (l *LlamaExtract) currentKey() string {
+	if l.key != nil {
+		if k := l.key(); k != "" {
+			return k
+		}
+	}
+	return l.apiKey
+}
+
+func (l *LlamaExtract) report(amount int64) {
+	if l.usage != nil {
+		l.usage(amount)
+	}
 }
 
 // NewLlamaExtract builds the extractor. Never log apiKey.
@@ -41,6 +65,9 @@ func NewLlamaExtract(apiKey, baseURL, tier string) *LlamaExtract {
 // Extract uploads the file, runs the extraction and waits for the result (at most 70 s, so the caller's fallback
 // to the LLM chain still fits in resume-api's two-minute reading budget).
 func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte, schema map[string]any, system string) (string, error) {
+	if l.currentKey() == "" {
+		return "", ErrNoKey
+	}
 	fileID, err := l.upload(ctx, filename, data)
 	if err != nil {
 		return "", err
@@ -77,6 +104,7 @@ func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte
 			if len(st.ExtractResult) == 0 || string(st.ExtractResult) == "null" {
 				return "", errors.New("empty extraction")
 			}
+			l.report(1)
 			return string(st.ExtractResult), nil
 		case "FAILED", "CANCELLED":
 			return "", fmt.Errorf("extraction %s", strings.ToLower(st.Status))
@@ -124,6 +152,6 @@ func (l *LlamaExtract) do(ctx context.Context, method, path, contentType string,
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	req.Header.Set("Authorization", "Bearer "+l.apiKey)
+	req.Header.Set("Authorization", "Bearer "+l.currentKey())
 	return doJSON(l.http, req, out)
 }

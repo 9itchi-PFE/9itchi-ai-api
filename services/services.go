@@ -4,6 +4,7 @@ import (
 	"9itchi-ai-api/core"
 	"9itchi-ai-api/pkg/job"
 	"9itchi-ai-api/pkg/resume"
+	"9itchi-ai-api/pkg/statistics"
 	"9itchi-ai-api/repositories"
 	"9itchi-ai-api/utils"
 )
@@ -21,12 +22,14 @@ type Clients struct {
 }
 
 func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Services {
+	tracker := statistics.New(config.StatisticsAPIURL, config.InternalAPIKey)
 	var exts []CVExtractor
-	if config.LlamaAPIKey != "" {
-		exts = append(exts, core.NewLlamaExtract(config.LlamaAPIKey, config.LlamaBaseURL, config.LlamaTier))
+	if config.LlamaAPIKey != "" || tracker.Enabled() {
+		exts = append(exts, core.NewLlamaExtract(config.LlamaAPIKey, config.LlamaBaseURL, config.LlamaTier).
+			WithTracking(func() string { return tracker.Token("llamaindex") }, func(n int64) { tracker.Report("llamaindex", n) }))
 	}
 	return &Services{
-		Ai: NewAiService(repos.Ai, NewProviderChain(config, core.DefaultProviders()), exts...),
+		Ai: NewAiService(repos.Ai, NewProviderChain(config, core.DefaultProviders(), tracker), exts...),
 		Clients: &Clients{
 			Resume: resume.New(config.ResumeAPIURL, config.InternalAPIKey),
 			Job:    job.New(config.JobAPIURL, config.InternalAPIKey),
@@ -34,8 +37,9 @@ func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Ser
 	}
 }
 
-// NewProviderChain builds the fallback chain in AI_PROVIDERS order, keeping only providers whose key is set.
-func NewProviderChain(config utils.AppConfig, factory core.ProviderFactory) core.Chain {
+// NewProviderChain builds the fallback chain in AI_PROVIDERS order. A provider joins when its env key is set, or
+// when the credit tracker is on (an admin can then set its token later; without any key it is skipped per call).
+func NewProviderChain(config utils.AppConfig, factory core.ProviderFactory, tracker *statistics.Client) core.Chain {
 	cfgs := map[string]core.ProviderConfig{
 		"gemini": {APIKey: config.GeminiAPIKey, Model: config.GeminiModel, BaseURL: config.GeminiBaseURL},
 		"openai": {APIKey: config.OpenAIAPIKey, Model: config.OpenAIModel, BaseURL: config.OpenAIBaseURL},
@@ -44,8 +48,12 @@ func NewProviderChain(config utils.AppConfig, factory core.ProviderFactory) core
 	for _, name := range config.AIProviders {
 		cfg, ok := cfgs[name]
 		build, known := factory[name]
-		if !ok || !known || cfg.APIKey == "" {
+		if !ok || !known || (cfg.APIKey == "" && !tracker.Enabled()) {
 			continue
+		}
+		if tracker.Enabled() {
+			cfg.Key = func() string { return tracker.Token(name) }
+			cfg.Usage = func(n int64) { tracker.Report(name, n) }
 		}
 		chain.Providers = append(chain.Providers, build(cfg))
 	}

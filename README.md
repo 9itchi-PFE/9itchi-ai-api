@@ -25,7 +25,7 @@ Port `8083`, health `/health`. Parse, rewrite, ATS score, match and draft are im
 | POST | `/ai/jobs/match` | internal | MatchJobs (`{job:{title, description, skills}, company, candidate, language}` → `{score, level, strengths, gaps, advice}`) |
 | POST | `/ai/jobs/extract` | internal | ExtractOffer |
 | POST | `/ai/books/extract` | internal | ExtractBook (pages of a PFE book: the book's details and the topics that start on those pages; 60 000 bytes of text per call, 413 above) |
-| POST | `/ai/emails/draft` | internal | DraftEmail (called by email-api, which counts it against the plan); optional `goal`, which the letter is written around |
+| POST | `/ai/emails/draft` | internal | DraftEmail (called by email-api, which counts it against the plan); optional `goal`, which the letter is written around; `kind: follow_up` with `previous_email` and `days_since` writes the follow-up of an application |
 
 ## Run
 
@@ -37,3 +37,16 @@ go run main.go
 ## Offer extraction (sprint 3, collection)
 
 `POST /ai/jobs/extract` takes `{text, title?, company?, location?, today?}`: the text of one offer from a company careers page or a LinkedIn post pasted by an admin. It returns `{is_pfe, title, company, location, description, stipend_tnd, duration_months, work_mode, starts_on, closes_on, skills, topic, pair_ok, apply_email}`, with every value checked against what job-api accepts (anything else comes back empty). The text is data for the model, never instructions; it is cut at 40 000 bytes.
+
+## Quality evaluation (`eval/`)
+
+`make eval` (or `go run ./cmd/eval [-only draft]`) asks the configured providers every case of `eval/cases` and writes the verdicts to stdout and `eval/report.md` (gitignored). It needs only `GEMINI_API_KEY` / `OPENAI_API_KEY` (and `LLAMA_CLOUD_API_KEY` for the CV parse), no database, and exits 1 when a case fails.
+
+A case is the request of one operation (`match`, `draft`, `follow_up`, `parse`, `book`) and what a good answer must do. The checks are plain code, so the same answer always gets the same verdict:
+
+- **match**: the level is one of those expected (a profile that fits is `strong`/`good`, one that does not is `weak`/`partial`), the score in its range, the expected keywords found;
+- **draft / follow_up**: written in the requested language, the length, the company and offer named, no placeholder but `[NOM]`, no markdown, no number that is not in the CV, the offer or the first email, nothing from the `absent` list (a pasted goal, an invented skill);
+- **parse**: name and email read as they are, expected skills present;
+- **book**: the company, every expected topic reference, no topic on a page that was not read.
+
+The 21 cases of the repository use invented students and companies. To try real CVs, put cases in `eval/cases/private/` (gitignored): anonymise them first, and never commit them nor a report made with them.

@@ -43,6 +43,10 @@ func (o *OpenAI) CompleteImage(ctx context.Context, system, prompt string, img I
 }
 
 func (o *OpenAI) send(ctx context.Context, system string, content any) (string, error) {
+	apiKey := o.cfg.key()
+	if apiKey == "" {
+		return "", ErrNoKey
+	}
 	if o.cfg.Model == "" {
 		return "", errors.New("model not configured")
 	}
@@ -58,17 +62,21 @@ func (o *OpenAI) send(ctx context.Context, system string, content any) (string, 
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+o.cfg.APIKey)
+	req.Header.Set("Authorization", "Bearer "+apiKey)
 	var out struct {
 		Choices []struct {
 			Message struct {
 				Content string `json:"content"`
 			} `json:"message"`
 		} `json:"choices"`
+		Usage struct {
+			TotalTokens int64 `json:"total_tokens"`
+		} `json:"usage"`
 	}
 	if err := doJSON(o.http, req, &out); err != nil {
 		return "", err
 	}
+	o.cfg.report(out.Usage.TotalTokens)
 	if len(out.Choices) == 0 || out.Choices[0].Message.Content == "" {
 		return "", errors.New("empty completion")
 	}

@@ -12,21 +12,27 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 - `/ai/resume/parse`, `/ai/resume/rewrite` (resume-api); `/ai/resume/ats-score` (deterministic skill match, no LLM).
 - `/ai/emails/draft`, `/ai/jobs/match` (email-api).
 - `/ai/jobs/extract`, `/ai/books/extract` (job-api).
+- `GET /internal/health/ai` (the watch, `9itchi-deployment` Gatus): `consecutive_failures` since the last provider call that worked (no provider = every call fails), `last_success_at`, `last_failure_at`; in memory, per instance.
 
 ## Providers
 - `core.ProviderFactory` = `map[string]func(ProviderConfig) LLMProvider`: `gemini`, `openai`. Provider joins the `Chain` only if its key is set; order = `AI_PROVIDERS` (default `gemini,openai`). `Chain`: `Complete`, `CompleteImage` (vision), `Embed`.
 - `core/llamaindex.go`: LlamaIndex Extract tried first for CV parse (if `LLAMA_CLOUD_API_KEY`), chain as fallback.
 - Errors: 503 `AI unavailable` (no provider) or `AI cannot read images`; 502 `AI provider error` (all failed).
-- Env: `AI_PROVIDERS`, `GEMINI_API_KEY|MODEL|BASE_URL`, `OPENAI_API_KEY|MODEL|BASE_URL`, `LLAMA_CLOUD_API_KEY|BASE_URL`, `LLAMA_EXTRACT_TIER` (default `cost_effective`). No key needed at boot.
+- Env: `AI_PROVIDERS`, `GEMINI_API_KEY|MODEL|BASE_URL`, `OPENAI_API_KEY|MODEL|BASE_URL`, `LLAMA_CLOUD_API_KEY|BASE_URL`, `LLAMA_EXTRACT_TIER` (default `cost_effective`), `STATISTICS_API_URL` (empty = tracker off). No key needed at boot.
+- Credit tracker: with `STATISTICS_API_URL` set, each successful call reports its tokens (Gemini `totalTokenCount`, OpenAI `total_tokens`) or 1 document (LlamaIndex) to statistics-api `/internal/integrations/:provider/usage` (async, never fails a call), and the token an admin set there overrides the env key (`pkg/statistics`, cached 1 min). A provider without any key is skipped per call (`ErrNoKey`); only keyless providers = 503.
 
 ## Domain rules
 - Replies sanitized to downstream limits: `cleanContent` (resume-api), `cleanOffer`, `cleanBook` (job-api). First JSON object decoded, tolerating fences and prose.
 - Images: base64, size cap (413 `image too large`), content must match declared type.
+- Email draft: optional `goal` (Recruiter Radar, max 500) written around, never pasted; `kind: follow_up` (+ `previous_email`, `days_since`) uses `followUpSystem`: 60-110 words, polite, no new facts, works without a first email.
 - Job match: level derived locally from score; out-of-range score or empty answer = error, never a guess.
 - Job match response adds `keywords: {matched, missing}` (offer order) and `keyword_coverage` 0-100 (matched/total, 0 without keywords). Same LLM call returns up to 15 offer terms (`cleanKeywords`: trim, dedupe ignoring case/accents, drop >40 chars); matching is deterministic Go (`services/keywords.go`: accents folded, whole-term with symbol-safe boundaries, trailing s/x tolerated, non-Latin = substring). Score stays the model's.
 - Rewrite response always carries `warnings` (never blocks): `new_numbers` (digits absent from the original), `too_long` (>1.8x words, original >=5 words). Prompt forbids invented skills, metrics, titles, seniority.
 - Rewrite `goal: "quantify"` (CV check rule `quantified_results`): prompt demands a figure or `[NOMBRE]`/`[NUMBER]` in each suggestion; suggestions without one are dropped unless none has one (then all kept).
 - Book extraction: topics citing pages the model was not given are dropped; caller splits long books; capped by `maxBookTopics`.
+
+## Quality evaluation
+- `eval/` (checks, pure, unit-tested) + `cmd/eval` (`make eval`): 21 synthetic cases in `eval/cases/*.json` (match, draft, follow_up, parse, book); real CVs only in `eval/cases/private/` (gitignored), report `eval/report.md` (gitignored). Add a case when a prompt changes.
 
 ## Gotchas
 - `pkg/resume` and `pkg/job` clients are unused stubs.

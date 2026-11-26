@@ -39,3 +39,28 @@ func TestRewriteAndDraftAreInternal(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, post("x-api-key", "internal-test-key"), path+": the internal key reaches the handler")
 	}
 }
+
+// The watch reads how the AI answers with the internal key; nobody else does.
+func TestAIHealthIsInternal(t *testing.T) {
+	t.Setenv("ITCHI_SECRET_KEY", strings.Repeat("s", 32))
+	t.Setenv("ITCHI_ENCRYPTION_KEY", strings.Repeat("e", 32))
+	t.Setenv("INTERNAL_API_KEY", "internal-test-key")
+	t.Setenv("INTERNAL_API_KEY_REQUIRED", "true")
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	initializeRoutes(r, &services.Services{Ai: services.NewAiService(nil, nil)})
+
+	get := func(key string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/internal/health/ai", nil)
+		if key != "" {
+			req.Header.Set("x-api-key", key)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	assert.Equal(t, http.StatusUnauthorized, get("").Code)
+	w := get("internal-test-key")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"consecutive_failures":0,"last_success_at":null,"last_failure_at":null}`, w.Body.String())
+}

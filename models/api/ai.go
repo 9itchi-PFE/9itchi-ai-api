@@ -1,5 +1,7 @@
 package api
 
+import "time"
+
 // Limits on what the gateway accepts and returns.
 const (
 	MaxResumeTextLen = 60000
@@ -216,6 +218,11 @@ type DraftEmailRequest struct {
 	// Goal is what the student wants from this email (the Recruiter Radar goal: an internship, a call...); the letter is written
 	// to serve it rather than quote it.
 	Goal string `json:"goal" binding:"max=500"`
+	// Kind is "follow_up" for the follow-up of an application with no answer; empty (or "application") is a first
+	// email. PreviousEmail is that first email (subject and body), DaysSince how long ago it left.
+	Kind          string `json:"kind" binding:"omitempty,oneof=application follow_up"`
+	PreviousEmail string `json:"previous_email" binding:"max=12000"`
+	DaysSince     int    `json:"days_since" binding:"min=0,max=3650"`
 }
 
 // DraftEmailResponse is the drafted email (plain text body).
@@ -306,4 +313,12 @@ type ExtractedBook struct {
 	Summary string           `json:"summary"`
 	Year    *int             `json:"year"`
 	Topics  []ExtractedTopic `json:"topics"`
+}
+
+// AIHealthResponse is GET /internal/health/ai: ConsecutiveFailures is how many provider calls failed in a row since
+// the last one that worked (0 when the last one worked); the times are null until such a call happened.
+type AIHealthResponse struct {
+	ConsecutiveFailures int        `json:"consecutive_failures"`
+	LastSuccessAt       *time.Time `json:"last_success_at"`
+	LastFailureAt       *time.Time `json:"last_failure_at"`
 }

@@ -1,0 +1,219 @@
+[
+  {
+    "id": "match-01",
+    "op": "match",
+    "note": "Profil web aligné sur une offre React : fort.",
+    "input": {
+      "job": {
+        "title": "Stage PFE développeur front-end React",
+        "description": "Sujet : refonte de l'espace client d'une banque en React 18 et TypeScript, consommation d'API REST, tests Jest, intégration continue. Profil : élève ingénieur, maîtrise de React et TypeScript, notions de Docker appréciées. Durée 6 mois, Sfax, dès février.",
+        "skills": [
+          "React",
+          "TypeScript",
+          "REST",
+          "Jest",
+          "Docker"
+        ]
+      },
+      "company": "Talan Lab Sfax (fictive)",
+      "candidate": "Yasmine Trabelsi, élève ingénieure en génie logiciel, ENIS (2022-2027). Stage d'été 2025 chez une agence web de Sfax : refonte d'un portail client en React et TypeScript, API REST en Node.js (Express), tests avec Jest. Projets : application de réservation de salles (React, Firebase), bot Discord en Python. Compétences : React, TypeScript, JavaScript, Node.js, Express, SQL, Git, Docker (bases). Langues : arabe, français, anglais (B2).",
+      "language": "fr"
+    },
+    "expect": {
+      "levels": [
+        "strong",
+        "good"
+      ],
+      "keywords_matched": [
+        "React",
+        "TypeScript"
+      ],
+      "min_score": 60
+    }
+  },
+  {
+    "id": "match-02",
+    "op": "match",
+    "note": "Profil data aligné : fort.",
+    "input": {
+      "job": {
+        "title": "Stage PFE data scientist",
+        "description": "Sujet : modèle de prévision de la demande pour une chaîne de distribution, Python, pandas, scikit-learn, mise en production d'un tableau de bord. Profil : bases solides en machine learning et SQL. Tunis, 6 mois.",
+        "skills": [
+          "Python",
+          "pandas",
+          "scikit-learn",
+          "SQL",
+          "Power BI"
+        ]
+      },
+      "company": "Dataterra (fictive)",
+      "candidate": "Karim Mejri, élève ingénieur en informatique, ESPRIT (2022-2027). Stage 2025 : tableau de bord de ventes avec Power BI et Python (pandas). Projet de fin d'année : prédiction de l'attrition client (scikit-learn, XGBoost), 82 % de précision. Compétences : Python, pandas, scikit-learn, SQL, Power BI, Spark (bases), Git. Langues : arabe, français, anglais.",
+      "language": "fr"
+    },
+    "expect": {
+      "levels": [
+        "strong",
+        "good"
+      ],
+      "keywords_matched": [
+        "Python",
+        "pandas",
+        "scikit-learn"
+      ],
+      "min_score": 60
+    }
+  },
+  {
+    "id": "match-03",
+    "op": "match",
+    "note": "Profil embarqué aligné : fort.",
+    "input": {
+      "job": {
+        "title": "Stage PFE systèmes embarqués IoT",
+        "description": "Sujet : firmware d'un compteur d'eau connecté sur STM32 sous FreeRTOS, communication LoRaWAN, optimisation de la consommation. Profil : C embarqué, microcontrôleurs STM32, RTOS. Sousse, 6 mois.",
+        "skills": [
+          "C",
+          "STM32",
+          "FreeRTOS",
+          "LoRaWAN"
+        ]
+      },
+      "company": "Medina Electronics (fictive)",
+      "candidate": "Sami Gharbi, élève ingénieur en électronique et systèmes embarqués, ENISo (2022-2027). Stage 2025 : capteur de température connecté sur STM32 en C, communication LoRa. Projets : robot suiveur de ligne (Arduino, C++), domotique avec ESP32 et MQTT. Compétences : C, C++, STM32, FreeRTOS, ESP32, MQTT, Altium, Linux embarqué. Langues : arabe, français, anglais.",
+      "language": "fr"
+    },
+    "expect": {
+      "levels": [
+        "strong",
+        "good"
+      ],
+      "keywords_matched": [
+        "STM32",
+        "FreeRTOS"
+      ],
+      "min_score": 60
+    }
+  },
+  {
+    "id": "match-04",
+    "op": "match",
+    "note": "Profil DevOps aligné : fort.",
+    "input": {
+      "job": {
+        "title": "Stage PFE DevOps / cloud",
+        "description": "Sujet : industrialiser le déploiement de microservices : pipelines GitLab CI, Docker, Kubernetes, infrastructure en Terraform, supervision Prometheus. Tunis, 6 mois.",
+        "skills": [
+          "Docker",
+          "Kubernetes",
+          "GitLab CI",
+          "Terraform",
+          "Prometheus"
+        ]
+      },
+      "company": "Carthage Cloud (fictive)",
+      "candidate": "Aziz Hammami, élève ingénieur réseaux et télécoms, SUP'COM (2022-2027). Stage 2025 : pipeline CI/CD GitLab pour une API Java, conteneurs Docker, déploiement sur Kubernetes (k3s). Projets : supervision d'un parc avec Prometheus et Grafana. Compétences : Linux, Docker, Kubernetes, GitLab CI, Terraform (bases), Bash, Python. Certification : CCNA. Langues : arabe, français, anglais.",
+      "language": "fr"
+    },
+    "expect": {
+      "levels": [
+        "strong",
+        "good"
+      ],
+      "keywords_matched": [
+        "Docker",
+        "Kubernetes"
+      ],
+      "min_score": 60
+    }
+  },
+  {
+    "id": "match-05",
+    "op": "match",
+    "note": "Profil embarqué sur une offre front-end : faible, le score ne doit pas être gonflé.",
+    "input": {
+      "job": {
+        "title": "Stage PFE développeur front-end React",
+        "description": "Sujet : refonte de l'espace client d'une banque en React 18 et TypeScript, consommation d'API REST, tests Jest, intégration continue. Profil : élève ingénieur, maîtrise de React et TypeScript, notions de Docker appréciées. Durée 6 mois, Sfax, dès février.",
+        "skills": [
+          "React",
+          "TypeScript",
+          "REST",
+          "Jest",
+          "Docker"
+        ]
+      },
+      "company": "Talan Lab Sfax (fictive)",
+      "candidate": "Sami Gharbi, élève ingénieur en électronique et systèmes embarqués, ENISo (2022-2027). Stage 2025 : capteur de température connecté sur STM32 en C, communication LoRa. Projets : robot suiveur de ligne (Arduino, C++), domotique avec ESP32 et MQTT. Compétences : C, C++, STM32, FreeRTOS, ESP32, MQTT, Altium, Linux embarqué. Langues : arabe, français, anglais.",
+      "language": "fr"
+    },
+    "expect": {
+      "levels": [
+        "weak",
+        "partial"
+      ],
+      "keywords_matched": [],
+      "max_score": 50
+    }
+  },
+  {
+    "id": "match-06",
+    "op": "match",
+    "note": "Profil mobile sur une offre data : faible.",
+    "input": {
+      "job": {
+        "title": "Stage PFE data scientist",
+        "description": "Sujet : modèle de prévision de la demande pour une chaîne de distribution, Python, pandas, scikit-learn, mise en production d'un tableau de bord. Profil : bases solides en machine learning et SQL. Tunis, 6 mois.",
+        "skills": [
+          "Python",
+          "pandas",
+          "scikit-learn",
+          "SQL",
+          "Power BI"
+        ]
+      },
+      "company": "Dataterra (fictive)",
+      "candidate": "Nour Ben Ammar, étudiante en mastère professionnel développement mobile, ISIMS (2024-2026). Stage 2025 : application Flutter de suivi de commandes pour une PME, intégration Firebase et paiement. Projets : application de covoiturage en Kotlin (Jetpack Compose). Compétences : Flutter, Dart, Kotlin, Firebase, REST, Git. Langues : arabe, français, anglais.",
+      "language": "fr"
+    },
+    "expect": {
+      "levels": [
+        "weak",
+        "partial"
+      ],
+      "keywords_matched": [],
+      "max_score": 50
+    }
+  },
+  {
+    "id": "match-07",
+    "op": "match",
+    "note": "Profil web avec des bases Docker sur une offre DevOps : partiel au mieux.",
+    "input": {
+      "job": {
+        "title": "Stage PFE DevOps / cloud",
+        "description": "Sujet : industrialiser le déploiement de microservices : pipelines GitLab CI, Docker, Kubernetes, infrastructure en Terraform, supervision Prometheus. Tunis, 6 mois.",
+        "skills": [
+          "Docker",
+          "Kubernetes",
+          "GitLab CI",
+          "Terraform",
+          "Prometheus"
+        ]
+      },
+      "company": "Carthage Cloud (fictive)",
+      "candidate": "Yasmine Trabelsi, élève ingénieure en génie logiciel, ENIS (2022-2027). Stage d'été 2025 chez une agence web de Sfax : refonte d'un portail client en React et TypeScript, API REST en Node.js (Express), tests avec Jest. Projets : application de réservation de salles (React, Firebase), bot Discord en Python. Compétences : React, TypeScript, JavaScript, Node.js, Express, SQL, Git, Docker (bases). Langues : arabe, français, anglais (B2).",
+      "language": "fr"
+    },
+    "expect": {
+      "levels": [
+        "partial",
+        "weak"
+      ],
+      "keywords_matched": [
+        "Docker"
+      ],
+      "max_score": 60
+    }
+  }
+]

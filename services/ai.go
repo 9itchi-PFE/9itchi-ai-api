@@ -19,6 +19,8 @@ import (
 
 // AiService holds all business logic for ai. Handlers stay thin.
 type AiService interface {
+	// GET /internal/health/ai: how the AI providers answer lately (the watch alerts on repeated failures)
+	Health() api.AIHealthResponse
 	// POST /ai/resume/parse: raw text -> structured resume JSON
 	ParseResume(ctx context.Context, req api.ParseResumeRequest) (*api.ParseResumeResponse, *models.ApiError)
 	// POST /ai/resume/rewrite: improve wording of a section
@@ -49,11 +51,13 @@ type aiService struct {
 	repo repositories.AiRepository
 	llm  Completer
 	ext  CVExtractor
+	// health follows the provider calls for the watch.
+	health *aiHealth
 }
 
 // NewAiService builds the service; an optional extractor is tried first for CV parsing, the chain is the fallback.
 func NewAiService(repo repositories.AiRepository, llm Completer, ext ...CVExtractor) AiService {
-	s := &aiService{repo: repo, llm: llm}
+	s := &aiService{repo: repo, llm: llm, health: newAIHealth()}
 	if len(ext) > 0 {
 		s.ext = ext[0]
 	}
@@ -94,6 +98,7 @@ func apiError(code int, msg string) *models.ApiError {
 // complete calls the chain and maps failures: 503 when nothing is configured, 502 when every provider failed.
 func (s *aiService) complete(ctx context.Context, op, system, prompt string) (string, *models.ApiError) {
 	out, err := s.llm.Complete(ctx, system, prompt)
+	s.health.record(err)
 	if errors.Is(err, core.ErrNoProvider) {
 		return "", apiError(http.StatusServiceUnavailable, "AI unavailable")
 	}
@@ -128,6 +133,9 @@ func (s *aiService) completeImage(ctx context.Context, img core.Image) (string, 
 		return "", apiError(http.StatusServiceUnavailable, "AI cannot read images")
 	}
 	out, err := v.CompleteImage(ctx, parseSystem, parseImagePrompt, img)
+	if !errors.Is(err, core.ErrNotSupported) {
+		s.health.record(err)
+	}
 	switch {
 	case errors.Is(err, core.ErrNoProvider), errors.Is(err, core.ErrNotSupported):
 		return "", apiError(http.StatusServiceUnavailable, "AI cannot read images")
@@ -304,7 +312,12 @@ func (s *aiService) DraftEmail(ctx context.Context, _ string, req api.DraftEmail
 	if goal := strings.TrimSpace(req.Goal); goal != "" {
 		prompt += fmt.Sprintf("\nGoal of the email:\n<<<\n%s\n>>>", goal)
 	}
-	reply, apiErr := s.complete(ctx, "draft_email", draftEmailSystem, prompt)
+	system, name := draftEmailSystem, "draft_email"
+	if req.Kind == "follow_up" {
+		system, name = followUpSystem, "follow_up_email"
+		prompt += fmt.Sprintf("\nDays since the first email: %d\nFirst email:\n<<<\n%s\n>>>", req.DaysSince, strings.TrimSpace(req.PreviousEmail))
+	}
+	reply, apiErr := s.complete(ctx, name, system, prompt)
 	if apiErr != nil {
 		return nil, apiErr
 	}

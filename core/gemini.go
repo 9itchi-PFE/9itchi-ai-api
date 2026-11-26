@@ -48,6 +48,10 @@ func (g *Gemini) CompleteImage(ctx context.Context, system, prompt string, img I
 }
 
 func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any) (string, error) {
+	apiKey := g.cfg.key()
+	if apiKey == "" {
+		return "", ErrNoKey
+	}
 	body, _ := json.Marshal(map[string]any{
 		"systemInstruction": map[string]any{"parts": []map[string]any{{"text": system}}},
 		"contents":          []map[string]any{{"role": "user", "parts": parts}},
@@ -66,6 +70,9 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 				} `json:"parts"`
 			} `json:"content"`
 		} `json:"candidates"`
+		UsageMetadata struct {
+			TotalTokenCount int64 `json:"totalTokenCount"`
+		} `json:"usageMetadata"`
 	}
 	// Gemini answers 503 during demand spikes; retry a few times with a growing pause.
 	var err error
@@ -76,7 +83,7 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 			return "", err
 		}
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("x-goog-api-key", g.cfg.APIKey)
+		req.Header.Set("x-goog-api-key", apiKey)
 		if err = doJSON(g.http, req, &out); err == nil || err.Error() != "status 503" {
 			break
 		}
@@ -89,6 +96,7 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 	if err != nil {
 		return "", err
 	}
+	g.cfg.report(out.UsageMetadata.TotalTokenCount)
 	var sb strings.Builder
 	if len(out.Candidates) > 0 {
 		for _, p := range out.Candidates[0].Content.Parts {
