@@ -22,7 +22,7 @@ type AppConfig struct {
 	JobAPIURL    string
 	// StatisticsAPIURL (env STATISTICS_API_URL) is the admin credit tracker; empty turns usage reporting and
 	// admin-set tokens off.
-	StatisticsAPIURL string	// AIProviders is the fallback order (env AI_PROVIDERS, default "gemini,openai").
+	StatisticsAPIURL string // AIProviders is the fallback order (env AI_PROVIDERS, default "gemini,openai").
 	// A provider joins the chain only when its API key is set. Never log the keys.
 	AIProviders   []string
 	GeminiAPIKey  string
