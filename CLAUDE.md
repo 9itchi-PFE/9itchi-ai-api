@@ -22,6 +22,7 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 ## Domain rules
 - Replies sanitized to downstream limits: `cleanContent` (resume-api), `cleanOffer`, `cleanBook` (job-api). First JSON object decoded, tolerating fences and prose.
 - Images: base64, size cap (413 `image too large`), content must match declared type.
+- Email draft: optional `goal` (Recruiter Radar, max 500) written around, never pasted; `kind: follow_up` (+ `previous_email`, `days_since`) uses `followUpSystem`: 60-110 words, polite, no new facts, works without a first email.
 - Job match: level derived locally from score; out-of-range score or empty answer = error, never a guess.
 - Job match response adds `keywords: {matched, missing}` (offer order) and `keyword_coverage` 0-100 (matched/total, 0 without keywords). Same LLM call returns up to 15 offer terms (`cleanKeywords`: trim, dedupe ignoring case/accents, drop >40 chars); matching is deterministic Go (`services/keywords.go`: accents folded, whole-term with symbol-safe boundaries, trailing s/x tolerated, non-Latin = substring). Score stays the model's.
 - Rewrite response always carries `warnings` (never blocks): `new_numbers` (digits absent from the original), `too_long` (>1.8x words, original >=5 words). Prompt forbids invented skills, metrics, titles, seniority.

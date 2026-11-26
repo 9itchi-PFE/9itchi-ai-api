@@ -185,6 +185,25 @@ func TestDraftEmail(t *testing.T) {
 	assert.Equal(t, 503, apiErr.Code)
 }
 
+func TestDraftFollowUp(t *testing.T) {
+	llm := &fakeLLM{reply: `{"subject":"Relance","body":"Bonjour, je reviens vers vous."}`}
+	res, apiErr := newSvc(llm).DraftEmail(context.Background(), "u1", api.DraftEmailRequest{
+		JobTitle: "Stage React", Company: "Acme", Kind: "follow_up", DaysSince: 8,
+		PreviousEmail: "Subject: Candidature\n\nBonjour, je postule.",
+	})
+	require.Nil(t, apiErr)
+	assert.Equal(t, "Bonjour, je reviens vers vous.", res.(*api.DraftEmailResponse).Body)
+	assert.Equal(t, followUpSystem, llm.system)
+	assert.Contains(t, llm.prompt, "Days since the first email: 8")
+	assert.Contains(t, llm.prompt, "First email:\n<<<\nSubject: Candidature")
+
+	llm = &fakeLLM{reply: `{"subject":"Candidature","body":"Bonjour"}`}
+	_, apiErr = newSvc(llm).DraftEmail(context.Background(), "u1", api.DraftEmailRequest{JobTitle: "Stage React"})
+	require.Nil(t, apiErr)
+	assert.Equal(t, draftEmailSystem, llm.system, "a first email keeps its prompt")
+	assert.NotContains(t, llm.prompt, "First email")
+}
+
 func TestRewriteSection(t *testing.T) {
 	llm := &fakeLLM{reply: `{"suggestions":["Développé en React la page de réservation, utilisée pour [NOMBRE] rendez-vous par mois.","","b","c","d"]}`}
 	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "page de réservation en React", JobTitle: "Stage React"})
