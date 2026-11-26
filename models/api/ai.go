@@ -208,6 +208,9 @@ type DraftEmailRequest struct {
 	CandidateSummary string `json:"candidate_summary" binding:"max=8000"`
 	Language         string `json:"language" binding:"omitempty,oneof=fr en ar"`
 	Tone             string `json:"tone" binding:"omitempty,oneof=formal friendly"`
+	// Goal is what the student wants from this email (the Recruiter Radar goal: an internship, a call...); the letter is written
+	// to serve it rather than quote it.
+	Goal string `json:"goal" binding:"max=500"`
 }
 
 // DraftEmailResponse is the drafted email (plain text body).
