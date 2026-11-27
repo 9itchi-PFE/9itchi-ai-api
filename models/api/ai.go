@@ -117,7 +117,12 @@ type RewriteSectionRequest struct {
 	Text     string `json:"text" binding:"required,max=2000"`
 	Language string `json:"language" binding:"omitempty,oneof=fr en ar"`
 	JobTitle string `json:"job_title" binding:"max=200"`
+	// Goal "quantify": the line lacks a figure, so every suggestion must hold one or a [NOMBRE] / [NUMBER] mark.
+	Goal string `json:"goal" binding:"omitempty,oneof=quantify"`
 }
+
+// GoalQuantify asks for suggestions that show a figure (CV check rule quantified_results).
+const GoalQuantify = "quantify"
 
 // Rewrite warning codes: a suggestion holds a number the original does not, or is much longer than the original.
 const (

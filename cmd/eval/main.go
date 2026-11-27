@@ -29,7 +29,7 @@ func main() {
 	flag.Parse()
 
 	config := utils.LoadConfig()
-	chain := services.NewProviderChain(config, core.DefaultProviders())
+	chain := services.NewProviderChain(config, core.DefaultProviders(), nil)
 	if len(chain.Providers) == 0 {
 		fmt.Fprintln(os.Stderr, "no AI provider key set (GEMINI_API_KEY, OPENAI_API_KEY): nothing to evaluate")
 		os.Exit(2)
