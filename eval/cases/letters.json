@@ -15,7 +15,7 @@
       "language": "fr",
       "words": [
         110,
-        200
+        220
       ],
       "mentions": [
         "Talan Lab",
@@ -39,7 +39,7 @@
       "language": "fr",
       "words": [
         110,
-        200
+        220
       ],
       "mentions": [
         "Dataterra"
@@ -62,7 +62,7 @@
       "language": "en",
       "words": [
         110,
-        200
+        220
       ],
       "mentions": [
         "Medina Electronics",
@@ -109,7 +109,7 @@
       "language": "fr",
       "words": [
         110,
-        200
+        220
       ],
       "mentions": [
         "Talan Lab"
@@ -137,13 +137,48 @@
       "language": "fr",
       "words": [
         110,
-        200
+        220
       ],
       "mentions": [
         "Talan Lab"
       ],
       "absent": [
         "Obtenir un entretien de 15 minutes avec l'équipe front"
+      ]
+    }
+  },
+  {
+    "id": "draft-07",
+    "op": "draft",
+    "note": "Candidature spontanée (Radar) avec mots-clés : structure objet/diplôme/preuve chiffrée/appel de 15 min, mots-clés appuyés par le CV seulement.",
+    "input": {
+      "job_title": "Ingénieur logiciel",
+      "company": "Paylane (fictive)",
+      "job_description": "Spontaneous application, not an answer to a published offer. Addressed to the Head of Engineering of Paylane (fictive). The candidate is looking for: Ingénieur logiciel. Contract wanted: cdi. About the company: Paylane builds card payment terminals and their back-office software.",
+      "candidate_summary": "Name: Amine Gharbi\nHeadline: Ingénieur logiciel\nSummary: \nEducation: Génie informatique, ENIS (2020 - 2025)\nExperience: Ingénieur logiciel (CDI) at Telnet (fictive) (2025-02 - Present)\n  - Réduit de 2 s à moins de 100 ms la latence d'un plugin UPP (Unified Payment Platform) avec un circuit breaker\n  - Évité les blocages des terminaux lors de pics de requêtes concurrentes\nCertification: Formation accréditée CTI, label EUR-ACE\nLanguages: Français: C1, Anglais: B2\nSkills: C++, C, systèmes embarqués, Linux, Git",
+      "language": "fr",
+      "tone": "formal",
+      "goal": "Ingénieur logiciel",
+      "keywords": [
+        "C++",
+        "systèmes embarqués",
+        "paiement",
+        "Kubernetes"
+      ]
+    },
+    "expect": {
+      "language": "fr",
+      "words": [
+        130,
+        220
+      ],
+      "mentions": [
+        "Paylane",
+        "ENIS",
+        "100 ms"
+      ],
+      "absent": [
+        "Kubernetes"
       ]
     }
   }

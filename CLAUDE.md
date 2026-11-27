@@ -24,7 +24,7 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 ## Domain rules
 - Replies sanitized to downstream limits: `cleanContent` (resume-api), `cleanOffer`, `cleanBook` (job-api). First JSON object decoded, tolerating fences and prose.
 - Images: base64, size cap (413 `image too large`), content must match declared type.
-- Email draft: optional `goal` (Recruiter Radar, max 500) written around, never pasted; `kind: follow_up` (+ `previous_email`, `days_since`) uses `followUpSystem`: 60-110 words, polite, no new facts, works without a first email.
+- Email draft: `draftEmailSystem` fixes the letter: greeting without name, purpose + chosen keywords, credentials (school, labels, years; nationality/permit only if in the CV), one figure-backed proof, 15-min call ask, closing + name; subject `Candidature [spontanée] <contrat> – <rôle> (<école>, <label>)`; 140-200 words. Optional `keywords` (<=10, <=40, `cleanKeywords`) used only where the CV backs them. Optional `goal` (Recruiter Radar, max 500) written around, never pasted; `kind: follow_up` (+ `previous_email`, `days_since`) uses `followUpSystem`: 60-110 words, polite, no new facts, works without a first email.
 - Job match: level derived locally from score; out-of-range score or empty answer = error, never a guess.
 - Job match response adds `keywords: {matched, missing}` (offer order) and `keyword_coverage` 0-100 (matched/total, 0 without keywords). Same LLM call returns up to 15 offer terms (`cleanKeywords`: trim, dedupe ignoring case/accents, drop >40 chars); matching is deterministic Go (`services/keywords.go`: accents folded, whole-term with symbol-safe boundaries, trailing s/x tolerated, non-Latin = substring). Score stays the model's.
 - Rewrite response always carries `warnings` (never blocks): `new_numbers` (digits absent from the original), `too_long` (>1.8x words, original >=5 words). Prompt forbids invented skills, metrics, titles, seniority.
@@ -32,7 +32,7 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 - Book extraction: topics citing pages the model was not given are dropped; caller splits long books; capped by `maxBookTopics`.
 
 ## Quality evaluation
-- `eval/` (checks, pure, unit-tested) + `cmd/eval` (`make eval`): 21 synthetic cases in `eval/cases/*.json` (match, draft, follow_up, parse, book); real CVs only in `eval/cases/private/` (gitignored), report `eval/report.md` (gitignored). Add a case when a prompt changes.
+- `eval/` (checks, pure, unit-tested) + `cmd/eval` (`make eval`): 22 synthetic cases in `eval/cases/*.json` (match, draft, follow_up, parse, book); real CVs only in `eval/cases/private/` (gitignored), report `eval/report.md` (gitignored). Add a case when a prompt changes.
 
 ## Gotchas
 - `pkg/resume` and `pkg/job` clients are unused stubs.

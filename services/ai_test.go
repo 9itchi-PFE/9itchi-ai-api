@@ -176,6 +176,12 @@ func TestDraftEmail(t *testing.T) {
 	_, apiErr = newSvc(llm).DraftEmail(context.Background(), "u1", api.DraftEmailRequest{JobTitle: "Stage React", Goal: " Obtenir un entretien de 15 minutes "})
 	require.Nil(t, apiErr)
 	assert.Contains(t, llm.prompt, "Goal of the email:\n<<<\nObtenir un entretien de 15 minutes\n>>>")
+	assert.NotContains(t, llm.prompt, "Keywords chosen")
+
+	llm = &fakeLLM{reply: `{"subject":"Candidature","body":"Bonjour"}`}
+	_, apiErr = newSvc(llm).DraftEmail(context.Background(), "u1", api.DraftEmailRequest{JobTitle: "Stage", Keywords: []string{" C++ ", "c++", "", "paiement"}})
+	require.Nil(t, apiErr)
+	assert.Contains(t, llm.prompt, "Keywords chosen by the student:\n<<<\nC++, paiement\n>>>", "trimmed, deduplicated, blanks dropped")
 
 	_, apiErr = newSvc(&fakeLLM{reply: `{"subject":"","body":""}`}).DraftEmail(context.Background(), "u1", api.DraftEmailRequest{JobTitle: "x"})
 	require.NotNil(t, apiErr)
