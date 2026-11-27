@@ -312,6 +312,9 @@ func (s *aiService) DraftEmail(ctx context.Context, _ string, req api.DraftEmail
 	if goal := strings.TrimSpace(req.Goal); goal != "" {
 		prompt += fmt.Sprintf("\nGoal of the email:\n<<<\n%s\n>>>", goal)
 	}
+	if kw := cleanKeywords(req.Keywords); len(kw) > 0 {
+		prompt += fmt.Sprintf("\nKeywords chosen by the student:\n<<<\n%s\n>>>", strings.Join(kw, ", "))
+	}
 	system, name := draftEmailSystem, "draft_email"
 	if req.Kind == "follow_up" {
 		system, name = followUpSystem, "follow_up_email"
