@@ -124,3 +124,45 @@ func TestExtractBookHandler(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, call(ExtractBook(f), body).Code, body)
 	}
 }
+
+type fakeLogo struct {
+	services.AiService
+	gotLocate api.LocateLogoRequest
+	gotCheck  api.CheckLogoRequest
+}
+
+func (f *fakeLogo) LocateLogo(_ context.Context, r api.LocateLogoRequest) (*api.LocateLogoResponse, *models.ApiError) {
+	f.gotLocate = r
+	if r.Company == "Ghost" {
+		return &api.LocateLogoResponse{}, nil
+	}
+	return &api.LocateLogoResponse{Found: true, Box: []int{100, 50, 400, 150}}, nil
+}
+
+func (f *fakeLogo) CheckLogo(_ context.Context, r api.CheckLogoRequest) (*api.CheckLogoResponse, *models.ApiError) {
+	f.gotCheck = r
+	return &api.CheckLogoResponse{Match: true}, nil
+}
+
+func TestLogoHandlers(t *testing.T) {
+	f := &fakeLogo{}
+	img := `"image":{"media_type":"image/png","data":"AQID"}`
+	w := call(LocateLogo(f), `{"company":"Novapay",`+img+`}`)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "Novapay", f.gotLocate.Company)
+	assert.JSONEq(t, `{"found":true,"box":[100,50,400,150]}`, w.Body.String())
+	w = call(LocateLogo(f), `{"company":"Ghost",`+img+`}`)
+	assert.JSONEq(t, `{"found":false}`, w.Body.String(), "no box when not found")
+
+	w = call(CheckLogo(f), `{"company":"Novapay","domain":"novapay.tn",`+img+`}`)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "novapay.tn", f.gotCheck.Domain)
+	assert.JSONEq(t, `{"match":true}`, w.Body.String())
+
+	for _, body := range []string{`{}`, `{bad`, `{` + img + `}`, `{"company":"Acme"}`, `{"company":"` + strings.Repeat("x", 201) + `",` + img + `}`,
+		`{"company":"Acme","image":{"media_type":"image/gif","data":"R0lG"}}`, `{"company":"Acme","image":{"media_type":"image/png"}}`} {
+		assert.Equal(t, http.StatusBadRequest, call(LocateLogo(f), body).Code, body)
+		assert.Equal(t, http.StatusBadRequest, call(CheckLogo(f), body).Code, body)
+	}
+	assert.Equal(t, http.StatusBadRequest, call(CheckLogo(f), `{"company":"Acme","domain":"`+strings.Repeat("d", 254)+`",`+img+`}`).Code)
+}
