@@ -12,6 +12,7 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 - `/ai/resume/parse`, `/ai/resume/rewrite` (resume-api); `/ai/resume/ats-score` (deterministic skill match, no LLM).
 - `/ai/emails/draft`, `/ai/jobs/match` (email-api).
 - `/ai/jobs/extract`, `/ai/books/extract` (job-api).
+- `/ai/logos/locate` (cover page -> `{found, box [x0,y0,x1,y1] 0-1000}`, box >60% or empty = not found), `/ai/logos/check` (`{match}`) (job-api, vision).
 - `GET /internal/health/ai` (the watch, `9itchi-deployment` Gatus): `consecutive_failures` since the last provider call that worked (no provider = every call fails), `last_success_at`, `last_failure_at`; in memory, per instance.
 
 ## Providers

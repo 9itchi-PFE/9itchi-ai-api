@@ -33,6 +33,10 @@ type AiService interface {
 	ExtractOffer(ctx context.Context, req api.ExtractOfferRequest) (*api.ExtractedOffer, *models.ApiError)
 	// POST /ai/books/extract: pages of a PFE book -> the book and the topics that start on them
 	ExtractBook(ctx context.Context, req api.ExtractBookRequest) (*api.ExtractedBook, *models.ApiError)
+	// POST /ai/logos/locate: where the company's logo is on the cover page of its PFE book
+	LocateLogo(ctx context.Context, req api.LocateLogoRequest) (*api.LocateLogoResponse, *models.ApiError)
+	// POST /ai/logos/check: whether an image is the company's logo
+	CheckLogo(ctx context.Context, req api.CheckLogoRequest) (*api.CheckLogoResponse, *models.ApiError)
 	// POST /ai/emails/draft: personalised application email draft
 	DraftEmail(ctx context.Context, userID string, req api.DraftEmailRequest) (any, *models.ApiError)
 }
@@ -127,12 +131,12 @@ func decodeImage(in *api.ParseImage) (core.Image, *models.ApiError) {
 }
 
 // completeImage asks a provider that can read images; the picture is never logged.
-func (s *aiService) completeImage(ctx context.Context, img core.Image) (string, *models.ApiError) {
+func (s *aiService) completeImage(ctx context.Context, op, system, prompt string, img core.Image) (string, *models.ApiError) {
 	v, ok := s.llm.(core.VisionProvider)
 	if !ok {
 		return "", apiError(http.StatusServiceUnavailable, "AI cannot read images")
 	}
-	out, err := v.CompleteImage(ctx, parseSystem, parseImagePrompt, img)
+	out, err := v.CompleteImage(ctx, system, prompt, img)
 	if !errors.Is(err, core.ErrNotSupported) {
 		s.health.record(err)
 	}
@@ -140,7 +144,7 @@ func (s *aiService) completeImage(ctx context.Context, img core.Image) (string, 
 	case errors.Is(err, core.ErrNoProvider), errors.Is(err, core.ErrNotSupported):
 		return "", apiError(http.StatusServiceUnavailable, "AI cannot read images")
 	case err != nil:
-		utils.Logger.Logger.Warnw("ai completion failed", "op", "parse_image", "error", err)
+		utils.Logger.Logger.Warnw("ai completion failed", "op", op, "error", err)
 		return "", apiError(http.StatusBadGateway, "AI provider error")
 	}
 	return out, nil
@@ -165,7 +169,7 @@ func (s *aiService) ParseResume(ctx context.Context, req api.ParseResumeRequest)
 		if bad != nil {
 			return nil, bad
 		}
-		reply, apiErr = s.completeImage(ctx, img)
+		reply, apiErr = s.completeImage(ctx, "parse_image", parseSystem, parseImagePrompt, img)
 	} else {
 		text := strings.TrimSpace(req.Text)
 		if text == "" {

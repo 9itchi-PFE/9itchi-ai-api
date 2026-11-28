@@ -128,3 +128,37 @@ func ExtractBook(svc services.AiService) gin.HandlerFunc {
 		c.JSON(http.StatusOK, result)
 	}
 }
+
+// LocateLogo: POST /ai/logos/locate (internal) the cover page of a PFE book -> the box around the company's logo.
+func LocateLogo(svc services.AiService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req api.LocateLogoRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			models.FormatError(c, &models.ApiError{Code: http.StatusBadRequest, Error: err})
+			return
+		}
+		result, apiErr := svc.LocateLogo(c.Request.Context(), req)
+		if apiErr != nil {
+			models.FormatError(c, apiErr)
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	}
+}
+
+// CheckLogo: POST /ai/logos/check (internal) whether an image is the company's logo.
+func CheckLogo(svc services.AiService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req api.CheckLogoRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			models.FormatError(c, &models.ApiError{Code: http.StatusBadRequest, Error: err})
+			return
+		}
+		result, apiErr := svc.CheckLogo(c.Request.Context(), req)
+		if apiErr != nil {
+			models.FormatError(c, apiErr)
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	}
+}
