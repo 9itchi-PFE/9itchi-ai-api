@@ -117,12 +117,19 @@ type RewriteSectionRequest struct {
 	Text     string `json:"text" binding:"required,max=2000"`
 	Language string `json:"language" binding:"omitempty,oneof=fr en ar"`
 	JobTitle string `json:"job_title" binding:"max=200"`
-	// Goal "quantify": the line lacks a figure, so every suggestion must hold one or a [NOMBRE] / [NUMBER] mark.
-	Goal string `json:"goal" binding:"omitempty,oneof=quantify"`
+	// Goal is the CV check rule the line breaks, so the suggestions fix that one: "quantify" (every suggestion holds a
+	// figure or a [NOMBRE] / [NUMBER] mark), "shorten", "numbers", "verb", "person".
+	Goal string `json:"goal" binding:"omitempty,oneof=quantify shorten numbers verb person"`
 }
 
-// GoalQuantify asks for suggestions that show a figure (CV check rule quantified_results).
-const GoalQuantify = "quantify"
+// Rewrite goals, one per CV check rule a line can break.
+const (
+	GoalQuantify = "quantify" // quantified_results
+	GoalShorten  = "shorten"  // short_bullets
+	GoalNumbers  = "numbers"  // number_style
+	GoalVerb     = "verb"     // action_verbs
+	GoalPerson   = "person"   // no_first_person
+)
 
 // Rewrite warning codes: a suggestion holds a number the original does not, or is much longer than the original.
 const (

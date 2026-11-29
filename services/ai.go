@@ -210,9 +210,7 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 	if req.Section == "summary" {
 		system = rewriteSummarySystem
 	}
-	if req.Goal == api.GoalQuantify {
-		system += rewriteQuantifyRule
-	}
+	system += rewriteGoalRules[req.Goal]
 	prompt := fmt.Sprintf("Language: %s\nTarget internship: %s\nText:\n<<<\n%s\n>>>", lang, strings.TrimSpace(req.JobTitle), text)
 	reply, apiErr := s.complete(ctx, "rewrite", system, prompt)
 	if apiErr != nil {
@@ -239,6 +237,10 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 	}
 	if req.Goal == api.GoalQuantify {
 		out.Suggestions = withFigure(out.Suggestions)
+	}
+	// Fixing the number style may turn a small count into words; any other rewrite keeps the original's figures.
+	if req.Goal != api.GoalNumbers {
+		out.Suggestions = keepingFigures(text, out.Suggestions)
 	}
 	out.Warnings = rewriteWarnings(text, out.Suggestions)
 	return out, nil

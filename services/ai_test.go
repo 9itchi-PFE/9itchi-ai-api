@@ -331,6 +331,25 @@ func TestRewriteSectionQuantify(t *testing.T) {
 	assert.Equal(t, []string{"Développé un module C++ d'alerte."}, res.Suggestions)
 }
 
+func TestRewriteSectionGoalsAndFigures(t *testing.T) {
+	orig := "Designed a SessionManager component with 99% automatic recovery of dropped connections in production for the team."
+	llm := &fakeLLM{reply: `{"suggestions":["Designed a SessionManager reaching ninety-nine percent recovery.","Designed a SessionManager with 99% automatic recovery."]}`}
+	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalShorten})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{"Designed a SessionManager with 99% automatic recovery."}, res.Suggestions, "a suggestion that loses 99 is dropped")
+	assert.Equal(t, rewriteBulletSystem+rewriteGoalRules[api.GoalShorten], llm.system)
+
+	// The number style may turn a small count into words.
+	llm = &fakeLLM{reply: `{"suggestions":["Led four developers."]}`}
+	res, apiErr = newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "Led 4 developers.", Goal: api.GoalNumbers})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{"Led four developers."}, res.Suggestions)
+
+	for _, g := range []string{api.GoalQuantify, api.GoalShorten, api.GoalNumbers, api.GoalVerb, api.GoalPerson} {
+		assert.NotEmpty(t, rewriteGoalRules[g], g)
+	}
+}
+
 func TestNewProviderChainWithTrackerKeepsKeylessProviders(t *testing.T) {
 	tracker := statistics.New("http://127.0.0.1:1", "k")
 	chain := NewProviderChain(utils.AppConfig{AIProviders: []string{"gemini", "openai"}}, core.DefaultProviders(), tracker)
