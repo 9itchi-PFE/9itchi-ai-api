@@ -30,7 +30,7 @@ Stateless internal LLM gateway: CV parse, rewrite, ATS score, email draft, job m
 - Job match response adds `keywords: {matched, missing}` (offer order) and `keyword_coverage` 0-100 (matched/total, 0 without keywords). Same LLM call returns up to 15 offer terms (`cleanKeywords`: trim, dedupe ignoring case/accents, drop >40 chars); matching is deterministic Go (`services/keywords.go`: accents folded, whole-term with symbol-safe boundaries, trailing s/x tolerated, non-Latin = substring). Score stays the model's.
 - Rewrite response always carries `warnings` (never blocks): `new_numbers` (digits absent from the original), `too_long` (>1.8x words, original >=5 words). Prompt forbids invented skills, metrics, titles, seniority.
 - Rewrite `goal: "quantify"` (CV check rule `quantified_results`): prompt demands a figure or `[NOMBRE]`/`[NUMBER]` in each suggestion; suggestions without one are dropped unless none has one (then all kept).
-- Stipend guard (`services/stipend.go` `stipendInTND`): a `stipend_tnd` the text writes in another currency (€, EUR, $, £…) and never in DT/TND is dropped (offers: the offer text; books: the pages of the run); an amount written without a currency, or not written, is kept.
+- Stipend guard (`services/stipend.go` `stipendInTND`): a `stipend_tnd` the text never writes (made up from « Rémunéré »), or writes in another currency (€, EUR, $, £…) and never in DT/TND, is dropped (offers: the offer text; books: the pages of the run); an amount written without a currency is kept.
 - Book extraction: topics citing pages the model was not given are dropped; caller splits long books; capped by `maxBookTopics`.
 
 ## Quality evaluation

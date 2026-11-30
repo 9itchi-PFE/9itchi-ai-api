@@ -24,8 +24,8 @@ func TestStipendInTND(t *testing.T) {
 		{"dinars even when euros elsewhere", "31,8 Mds € de chiffre d'affaires. Gratification 1000 dinars", 1000, true},
 		{"amount in both currencies", "1000 DT (soit 300 €) ; ou 1000 € pour Paris", 1000, true},
 		{"no currency next to it", "gratification de 700 par mois", 700, true},
-		{"amount not in the text", "Stage rémunéré selon profil", 900, true},
-		{"part of a longer number", "17000 € de budget", 1700, true},
+		{"amount the text never writes", "6 mois · Pré-embauche · Rémunéré", 300, false},
+		{"part of a longer number", "17000 € de budget", 1700, false},
 		{"unpaid", "non rémunéré", 0, true},
 		{"no text", "", 1700, true},
 	}

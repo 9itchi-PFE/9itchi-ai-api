@@ -14,17 +14,18 @@ var (
 	foreignPre  = regexp.MustCompile(`(€|eur|euros?|\$|usd|£|gbp)\s*$`)
 )
 
-// stipendInTND says whether a monthly amount the model gave as dinars can be one: false when the text writes that
-// amount in another currency (« 1700 € par mois ») and never in dinars. The model is asked to convert only amounts
-// given in TND or DT, yet sometimes copies a euro amount; an amount the text does not write at all, or writes without
-// a currency, is kept.
+// stipendInTND says whether a monthly amount the model gave as dinars can be one. It is false when the text never
+// writes that amount (the model made it up from « Rémunéré »), or writes it in another currency and never in dinars
+// (« 1700 € par mois »): the model is asked to convert only amounts given in TND or DT. An amount the text writes
+// without a currency is kept.
 func stipendInTND(text string, amount int) bool {
 	if amount <= 0 || text == "" {
 		return true
 	}
 	t := strings.ToLower(strings.NewReplacer(" ", " ", " ", " ").Replace(text))
-	foreign, tnd := false, false
+	foreign, tnd, found := false, false, false
 	for _, m := range amountPattern(amount).FindAllStringSubmatchIndex(t, -1) {
+		found = true
 		start, end := m[2], m[3] // the amount itself, without the characters around it
 		before, after := t[max(0, start-12):start], t[end:min(len(t), end+16)]
 		switch {
@@ -34,7 +35,7 @@ func stipendInTND(text string, amount int) bool {
 			foreign = true
 		}
 	}
-	return tnd || !foreign
+	return tnd || (found && !foreign)
 }
 
 // amountPattern matches amount as a whole number, with or without a thousands separator (1700, 1 700, 1.700, 1,700),
