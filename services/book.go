@@ -67,8 +67,17 @@ func cleanBook(b api.ExtractedBook, req api.ExtractBookRequest, pages map[int]bo
 	if b.Year != nil && (*b.Year < 2020 || *b.Year > 2100) {
 		b.Year = nil
 	}
+	var text strings.Builder
+	for _, p := range req.Pages {
+		text.WriteString(p.Text)
+		text.WriteByte('\n')
+	}
 	topics := []api.ExtractedTopic{}
 	for _, t := range b.Topics {
+		// A euro amount is no dinar amount (« Gratification : 1700 € par mois » in a French book).
+		if t.StipendTND != nil && !stipendInTND(text.String(), *t.StipendTND) {
+			t.StipendTND = nil
+		}
 		o := cleanOffer(api.ExtractedOffer{Title: t.Title, Location: t.Location, Description: t.Description, StipendTND: t.StipendTND,
 			DurationMonths: t.DurationMonths, WorkMode: t.WorkMode, StartsOn: t.StartsOn, ClosesOn: t.ClosesOn, Skills: t.Skills,
 			Topic: t.Topic, ApplyEmail: t.ApplyEmail}, api.ExtractOfferRequest{})

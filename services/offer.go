@@ -61,7 +61,7 @@ func cleanOffer(o api.ExtractedOffer, req api.ExtractOfferRequest) api.Extracted
 	o.Company = clip(firstNonEmpty(o.Company, req.Company), 200)
 	o.Location = clip(firstNonEmpty(o.Location, req.Location), 200)
 	o.Description = strings.TrimSpace(o.Description)
-	if o.StipendTND != nil && (*o.StipendTND < 0 || *o.StipendTND > 100000) {
+	if o.StipendTND != nil && (*o.StipendTND < 0 || *o.StipendTND > 100000 || !stipendInTND(req.Text, *o.StipendTND)) {
 		o.StipendTND = nil
 	}
 	if o.DurationMonths != nil && (*o.DurationMonths < 1 || *o.DurationMonths > 12) {
