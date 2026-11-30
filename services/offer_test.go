@@ -19,7 +19,7 @@ func TestExtractOffer(t *testing.T) {
 "stipend_tnd":800,"duration_months":6,"work_mode":"hybride","starts_on":"2027-02-03","closes_on":"15/12/2026",
 "skills":["C++"," Linux ","c++","","` + strings.Repeat("x", 51) + `"],"topic":"embedded","pair_ok":true,"apply_email":"RH <rh@novapay.example>"}` + "\n```"}
 	res, apiErr := newSvc(llm).ExtractOffer(context.Background(), api.ExtractOfferRequest{
-		Text: "  Stage PFE chez Novapay…  ", Company: "Novapay Systems", Today: "2026-11-24",
+		Text: "  Stage PFE chez Novapay… 800 DT  ", Company: "Novapay Systems", Today: "2026-11-24",
 	})
 	require.Nil(t, apiErr)
 	assert.True(t, res.IsPFE)
@@ -32,7 +32,7 @@ func TestExtractOffer(t *testing.T) {
 	assert.Equal(t, "", res.ApplyEmail, "a plain address only")
 	assert.Contains(t, llm.prompt, "Today: 2026-11-24")
 	assert.Contains(t, llm.prompt, "Company on the source: Novapay Systems")
-	assert.Contains(t, llm.prompt, "<<<\nStage PFE chez Novapay…\n>>>")
+	assert.Contains(t, llm.prompt, "<<<\nStage PFE chez Novapay… 800 DT\n>>>")
 	assert.Equal(t, extractOfferSystem, llm.system)
 }
 

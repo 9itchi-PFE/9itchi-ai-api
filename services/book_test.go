@@ -23,7 +23,7 @@ func TestExtractBook(t *testing.T) {
 ]}` + "\n```"}
 	res, apiErr := newSvc(llm).ExtractBook(context.Background(), api.ExtractBookRequest{
 		Company: "Novapay Systems", Today: "2026-11-24",
-		Pages: []api.BookPage{{Page: 3, Text: " Sujet NP-01… "}, {Page: 4, Text: "suite"}, {Page: 5, Text: "   "}},
+		Pages: []api.BookPage{{Page: 3, Text: " Sujet NP-01… 800 DT par mois "}, {Page: 4, Text: "suite"}, {Page: 5, Text: "   "}},
 	})
 	require.Nil(t, apiErr)
 	assert.Equal(t, "Novapay Systems", res.Company, "the company the team gave wins")
@@ -50,7 +50,7 @@ func TestExtractBook(t *testing.T) {
 	assert.Equal(t, extractBookSystem, llm.system)
 	assert.Contains(t, llm.prompt, "Today: 2026-11-24")
 	assert.Contains(t, llm.prompt, "Company given by the team: Novapay Systems")
-	assert.Contains(t, llm.prompt, "=== Page 3 ===\nSujet NP-01…\n=== Page 4 ===\nsuite\n")
+	assert.Contains(t, llm.prompt, "=== Page 3 ===\nSujet NP-01… 800 DT par mois\n=== Page 4 ===\nsuite\n")
 	assert.NotContains(t, llm.prompt, "Page 5", "an empty page is not sent")
 }
 
