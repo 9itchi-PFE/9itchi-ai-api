@@ -24,29 +24,23 @@ type LlamaExtract struct {
 	tier   string
 	http   *http.Client
 	poll   time.Duration
-	// key overrides apiKey when it returns a value (the token an admin set); usage receives one per extraction.
+	// key overrides apiKey when it returns a value (the token an admin set; both may be a comma separated list);
+	// usage receives one per extraction and the key it used.
 	key   func() string
-	usage func(int64)
+	usage func(n int64, key string)
 }
 
 // WithTracking lets an admin-set token override the env key and reports each extraction to the credit tracker.
-func (l *LlamaExtract) WithTracking(key func() string, usage func(int64)) *LlamaExtract {
+func (l *LlamaExtract) WithTracking(key func() string, usage func(n int64, key string)) *LlamaExtract {
 	l.key, l.usage = key, usage
 	return l
 }
 
-func (l *LlamaExtract) currentKey() string {
-	if l.key != nil {
-		if k := l.key(); k != "" {
-			return k
-		}
-	}
-	return l.apiKey
-}
+func (l *LlamaExtract) keys() []string { return pickKeys(l.key, l.apiKey) }
 
-func (l *LlamaExtract) report(amount int64) {
+func (l *LlamaExtract) report(amount int64, key string) {
 	if l.usage != nil {
-		l.usage(amount)
+		l.usage(amount, key)
 	}
 }
 
@@ -63,12 +57,24 @@ func NewLlamaExtract(apiKey, baseURL, tier string) *LlamaExtract {
 }
 
 // Extract uploads the file, runs the extraction and waits for the result (at most 70 s, so the caller's fallback
-// to the LLM chain still fits in resume-api's two-minute reading budget).
+// to the LLM chain still fits in resume-api's two-minute reading budget). One key serves the whole extraction; a
+// refused one gives way to the next.
 func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte, schema map[string]any, system string) (string, error) {
-	if l.currentKey() == "" {
-		return "", ErrNoKey
+	var result string
+	key, err := withKeys("llamaindex", l.keys(), func(key string) error {
+		var err error
+		result, err = l.extract(ctx, key, filename, data, schema, system)
+		return err
+	})
+	if err != nil {
+		return "", err
 	}
-	fileID, err := l.upload(ctx, filename, data)
+	l.report(1, key)
+	return result, nil
+}
+
+func (l *LlamaExtract) extract(ctx context.Context, key, filename string, data []byte, schema map[string]any, system string) (string, error) {
+	fileID, err := l.upload(ctx, key, filename, data)
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +90,7 @@ func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte
 	var job struct {
 		ID string `json:"id"`
 	}
-	if err := l.do(ctx, http.MethodPost, "/api/v2/extract", "application/json", bytes.NewReader(body), &job); err != nil {
+	if err := l.do(ctx, key, http.MethodPost, "/api/v2/extract", "application/json", bytes.NewReader(body), &job); err != nil {
 		return "", err
 	}
 	if job.ID == "" {
@@ -96,7 +102,7 @@ func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte
 			Status        string          `json:"status"`
 			ExtractResult json.RawMessage `json:"extract_result"`
 		}
-		if err := l.do(ctx, http.MethodGet, "/api/v2/extract/"+url.PathEscape(job.ID), "", nil, &st); err != nil {
+		if err := l.do(ctx, key, http.MethodGet, "/api/v2/extract/"+url.PathEscape(job.ID), "", nil, &st); err != nil {
 			return "", err
 		}
 		switch strings.ToUpper(st.Status) {
@@ -104,7 +110,6 @@ func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte
 			if len(st.ExtractResult) == 0 || string(st.ExtractResult) == "null" {
 				return "", errors.New("empty extraction")
 			}
-			l.report(1)
 			return string(st.ExtractResult), nil
 		case "FAILED", "CANCELLED":
 			return "", fmt.Errorf("extraction %s", strings.ToLower(st.Status))
@@ -118,7 +123,7 @@ func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte
 	return "", errors.New("extraction timed out")
 }
 
-func (l *LlamaExtract) upload(ctx context.Context, filename string, data []byte) (string, error) {
+func (l *LlamaExtract) upload(ctx context.Context, key, filename string, data []byte) (string, error) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	part, err := w.CreateFormFile("file", filename)
@@ -135,7 +140,7 @@ func (l *LlamaExtract) upload(ctx context.Context, filename string, data []byte)
 	var out struct {
 		ID string `json:"id"`
 	}
-	if err := l.do(ctx, http.MethodPost, "/api/v1/beta/files", w.FormDataContentType(), &buf, &out); err != nil {
+	if err := l.do(ctx, key, http.MethodPost, "/api/v1/beta/files", w.FormDataContentType(), &buf, &out); err != nil {
 		return "", err
 	}
 	if out.ID == "" {
@@ -144,7 +149,7 @@ func (l *LlamaExtract) upload(ctx context.Context, filename string, data []byte)
 	return out.ID, nil
 }
 
-func (l *LlamaExtract) do(ctx context.Context, method, path, contentType string, body io.Reader, out any) error {
+func (l *LlamaExtract) do(ctx context.Context, key, method, path, contentType string, body io.Reader, out any) error {
 	req, err := http.NewRequestWithContext(ctx, method, l.base+path, body)
 	if err != nil {
 		return err
@@ -152,6 +157,6 @@ func (l *LlamaExtract) do(ctx context.Context, method, path, contentType string,
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	req.Header.Set("Authorization", "Bearer "+l.currentKey())
+	req.Header.Set("Authorization", "Bearer "+key)
 	return doJSON(l.http, req, out)
 }

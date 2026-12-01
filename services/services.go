@@ -26,7 +26,7 @@ func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Ser
 	var exts []CVExtractor
 	if config.LlamaAPIKey != "" || tracker.Enabled() {
 		exts = append(exts, core.NewLlamaExtract(config.LlamaAPIKey, config.LlamaBaseURL, config.LlamaTier).
-			WithTracking(func() string { return tracker.Token("llamaindex") }, func(n int64) { tracker.Report("llamaindex", n) }))
+			WithTracking(func() string { return tracker.Token("llamaindex") }, func(n int64, key string) { tracker.Report("llamaindex", n, key) }))
 	}
 	return &Services{
 		Ai: NewAiService(repos.Ai, NewProviderChain(config, core.DefaultProviders(), tracker), exts...),
@@ -53,7 +53,7 @@ func NewProviderChain(config utils.AppConfig, factory core.ProviderFactory, trac
 		}
 		if tracker.Enabled() {
 			cfg.Key = func() string { return tracker.Token(name) }
-			cfg.Usage = func(n int64) { tracker.Report(name, n) }
+			cfg.Usage = func(n int64, key string) { tracker.Report(name, n, key) }
 		}
 		chain.Providers = append(chain.Providers, build(cfg))
 	}

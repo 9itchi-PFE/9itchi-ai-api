@@ -157,7 +157,7 @@ func TestProviderUsesAdminKeyAndReportsTokens(t *testing.T) {
 	defer srv.Close()
 	var used int64
 	cfg := ProviderConfig{APIKey: "env-key", Model: "m", BaseURL: srv.URL,
-		Key: func() string { return "admin-key" }, Usage: func(n int64) { used += n }}
+		Key: func() string { return "admin-key" }, Usage: func(n int64, key string) { used += n; assert.Equal(t, "admin-key", key) }}
 	_, err := NewGemini(cfg).Complete(context.Background(), "s", "p")
 	require.NoError(t, err)
 	assert.Equal(t, int64(42), used)
