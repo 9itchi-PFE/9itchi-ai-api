@@ -177,6 +177,27 @@ func keepingFigures(original string, suggestions []string) []string {
 	return kept
 }
 
+// usersRe finds a count of people in a line (users, clients, visitors, subscribers), fr/en/ar.
+var usersRe = regexp.MustCompile(`(?i)(utilisateur|\busers?\b|\bclients?\b|visiteur|\bvisitors?\b|abonn|\bsubscribers?\b|مستخدم)`)
+
+// notUsers drops the suggestions that count users when the line itself never speaks of people: the model falls back on
+// "pour [NOMBRE] utilisateurs" for any app line. All of them do: all are kept.
+func notUsers(text string, suggestions []string) []string {
+	if usersRe.MatchString(text) {
+		return suggestions
+	}
+	var kept []string
+	for _, s := range suggestions {
+		if !usersRe.MatchString(s) {
+			kept = append(kept, s)
+		}
+	}
+	if len(kept) == 0 {
+		return suggestions
+	}
+	return kept
+}
+
 // withFigure keeps the suggestions that show a figure, in order; none does: all are kept, the caller decides.
 func withFigure(suggestions []string) []string {
 	var with []string
