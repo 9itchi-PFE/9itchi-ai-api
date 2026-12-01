@@ -62,7 +62,7 @@ Truthfulness rules: never add a skill, tool, certification, employer, job title 
 // rewriteQuantifyRule is added to the system prompt when the CV check asks for a figure in the line.
 const rewriteQuantifyRule = `
 The line has no figure and the goal is to show one. Every suggestion must contain the original's number if it has one, otherwise exactly one [NOMBRE] (French or Arabic) or [NUMBER] (English) placed where the figure of the result or scale belongs (for example "for [NOMBRE] terminals", "reduced by [NOMBRE] %"). A suggestion without a figure or a mark is wrong.
-Choose the kind of figure from what the line itself describes: time saved or spent, speed or latency, a percentage of improvement, volume of data, number of tests, endpoints, models, documents, transactions or nodes, accuracy, cost. Count users only when the line is about users. The suggestions use different kinds of figure from each other.`
+Choose the kind of figure from what the line itself describes: time saved or spent, speed or latency, a percentage of improvement, volume of data, number of tests, endpoints, models, documents, transactions or nodes, accuracy, cost. Count users only when the line names users or clients: an app, API or feature line is measured by its own work (screens, endpoints, response time, tests, releases, data handled), never by "[NOMBRE] utilisateurs". The suggestions use different kinds of figure from each other.`
 
 // rewriteGoalRules is added to the system prompt for the CV check rule the line breaks.
 var rewriteGoalRules = map[string]string{

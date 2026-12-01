@@ -236,7 +236,7 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 		return nil, apiError(http.StatusBadGateway, "AI provider error")
 	}
 	if req.Goal == api.GoalQuantify {
-		out.Suggestions = withFigure(out.Suggestions)
+		out.Suggestions = notUsers(text, withFigure(out.Suggestions))
 	}
 	// Fixing the number style may turn a small count into words; any other rewrite keeps the original's figures.
 	if req.Goal != api.GoalNumbers {
