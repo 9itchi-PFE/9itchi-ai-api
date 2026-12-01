@@ -91,10 +91,10 @@ func TestLlamaExtractUsesOneKeyPerExtraction(t *testing.T) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		switch {
-		case r.URL.Path == "/api/v1/beta/files":
+		switch r.URL.Path {
+		case "/api/v1/beta/files":
 			_, _ = w.Write([]byte(`{"id":"f1"}`))
-		case r.URL.Path == "/api/v2/extract":
+		case "/api/v2/extract":
 			_, _ = w.Write([]byte(`{"id":"j1"}`))
 		default:
 			_, _ = w.Write([]byte(`{"status":"COMPLETED","extract_result":{"name":"x"}}`))
@@ -120,10 +120,10 @@ func TestLlamaExtractKeepsTheJobKeyOnceTheJobExists(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		seen = append(seen, auth)
-		switch {
-		case r.URL.Path == "/api/v1/beta/files":
+		switch r.URL.Path {
+		case "/api/v1/beta/files":
 			_, _ = w.Write([]byte(`{"id":"f1"}`))
-		case r.URL.Path == "/api/v2/extract":
+		case "/api/v2/extract":
 			_, _ = w.Write([]byte(`{"id":"j1"}`))
 		default:
 			w.WriteHeader(http.StatusTooManyRequests)
