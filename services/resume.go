@@ -39,11 +39,14 @@ func cleanList(in []string, maxItems, maxLen int) []string {
 // shows twice ("- - Conçu"). A dash or star counts only when a space follows, so "-30 %" stays.
 var bulletMark = regexp.MustCompile(`^\s*(?:[•·▪●◦‣■□►▶➢➤✓✔]\s*|[-–—*](?:\s+|$))+`)
 
+// gluedMark is a dash read from a PDF without its space ("-Développé", a 9itchi export): a letter follows, never a figure.
+var gluedMark = regexp.MustCompile(`^[-–—*](\p{L})`)
+
 // cleanBullets is cleanList for description lines, without the list markers the CV printed.
 func cleanBullets(in []string, maxItems, maxLen int) []string {
 	out := make([]string, 0, len(in))
 	for _, v := range in {
-		out = append(out, bulletMark.ReplaceAllString(v, ""))
+		out = append(out, gluedMark.ReplaceAllString(bulletMark.ReplaceAllString(v, ""), "$1"))
 	}
 	return cleanList(out, maxItems, maxLen)
 }
