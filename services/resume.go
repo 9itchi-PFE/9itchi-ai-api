@@ -35,6 +35,19 @@ func cleanList(in []string, maxItems, maxLen int) []string {
 	return out
 }
 
+// bulletMark is a list marker copied from the CV at the start of a line: the template draws its own, so a kept one
+// shows twice ("- - Conçu"). A dash or star counts only when a space follows, so "-30 %" stays.
+var bulletMark = regexp.MustCompile(`^\s*(?:[•·▪●◦‣■□►▶➢➤✓✔]\s*|[-–—*](?:\s+|$))+`)
+
+// cleanBullets is cleanList for description lines, without the list markers the CV printed.
+func cleanBullets(in []string, maxItems, maxLen int) []string {
+	out := make([]string, 0, len(in))
+	for _, v := range in {
+		out = append(out, bulletMark.ReplaceAllString(v, ""))
+	}
+	return cleanList(out, maxItems, maxLen)
+}
+
 // cleanContent fits a model reply into resume-api's limits so it can be stored as is.
 func cleanContent(c api.ResumeContent) api.ResumeContent {
 	out := api.ResumeContent{
@@ -61,7 +74,7 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 			Company: truncate(e.Company, 200), Title: truncate(e.Title, 200),
 			Kind: truncate(e.Kind, 100), Location: truncate(e.Location, 200),
 			Start: truncate(e.Start, 30), End: truncate(e.End, 30),
-			Description: cleanList(e.Description, 30, 1000),
+			Description: cleanBullets(e.Description, 30, 1000),
 		}
 		if strings.EqualFold(strings.TrimSpace(e.Kind), strings.TrimSpace(e.Title)) {
 			e.Kind = "" // the model sometimes copies the job title into the contract type
@@ -84,7 +97,7 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 		}
 	}
 	for _, p := range c.Projects {
-		p = api.Project{Name: truncate(p.Name, 200), Tech: truncate(p.Tech, 200), Year: truncate(p.Year, 30), Description: cleanList(p.Description, 30, 1000)}
+		p = api.Project{Name: truncate(p.Name, 200), Tech: truncate(p.Tech, 200), Year: truncate(p.Year, 30), Description: cleanBullets(p.Description, 30, 1000)}
 		if p.Name != "" || len(p.Description) > 0 {
 			out.Projects = append(out.Projects, p)
 		}
