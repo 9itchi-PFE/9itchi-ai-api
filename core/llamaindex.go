@@ -57,27 +57,28 @@ func NewLlamaExtract(apiKey, baseURL, tier string) *LlamaExtract {
 }
 
 // Extract uploads the file, runs the extraction and waits for the result (at most 70 s, so the caller's fallback
-// to the LLM chain still fits in resume-api's two-minute reading budget). One key serves the whole extraction; a
-// refused one gives way to the next.
+// to the LLM chain still fits in resume-api's two-minute reading budget). Keys rotate only until the job exists (a
+// refused upload or start costs nothing); from then on that key owns the job and its credit, which is reported even
+// when the wait fails.
 func (l *LlamaExtract) Extract(ctx context.Context, filename string, data []byte, schema map[string]any, system string) (string, error) {
-	var result string
+	var jobID string
 	key, err := withKeys("llamaindex", l.keys(), func(key string) error {
-		var err error
-		result, err = l.extract(ctx, key, filename, data, schema, system)
+		fileID, err := l.upload(ctx, key, filename, data)
+		if err != nil {
+			return err
+		}
+		jobID, err = l.start(ctx, key, fileID, schema, system)
 		return err
 	})
 	if err != nil {
 		return "", err
 	}
 	l.report(1, key)
-	return result, nil
+	return l.wait(ctx, key, jobID)
 }
 
-func (l *LlamaExtract) extract(ctx context.Context, key, filename string, data []byte, schema map[string]any, system string) (string, error) {
-	fileID, err := l.upload(ctx, key, filename, data)
-	if err != nil {
-		return "", err
-	}
+// start creates the extraction job for an uploaded file.
+func (l *LlamaExtract) start(ctx context.Context, key, fileID string, schema map[string]any, system string) (string, error) {
 	body, _ := json.Marshal(map[string]any{
 		"file_input": fileID,
 		"configuration": map[string]any{
@@ -96,13 +97,18 @@ func (l *LlamaExtract) extract(ctx context.Context, key, filename string, data [
 	if job.ID == "" {
 		return "", errors.New("no job id")
 	}
+	return job.ID, nil
+}
+
+// wait polls the job with the key that created it until it ends, at most 70 s.
+func (l *LlamaExtract) wait(ctx context.Context, key, jobID string) (string, error) {
 	deadline := time.Now().Add(70 * time.Second)
 	for time.Now().Before(deadline) {
 		var st struct {
 			Status        string          `json:"status"`
 			ExtractResult json.RawMessage `json:"extract_result"`
 		}
-		if err := l.do(ctx, key, http.MethodGet, "/api/v2/extract/"+url.PathEscape(job.ID), "", nil, &st); err != nil {
+		if err := l.do(ctx, key, http.MethodGet, "/api/v2/extract/"+url.PathEscape(jobID), "", nil, &st); err != nil {
 			return "", err
 		}
 		switch strings.ToUpper(st.Status) {

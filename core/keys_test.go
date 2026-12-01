@@ -114,3 +114,29 @@ func TestLlamaExtractUsesOneKeyPerExtraction(t *testing.T) {
 	_, err = NewLlamaExtract("", srv.URL, "").Extract(context.Background(), "cv.pdf", nil, nil, "s")
 	assert.ErrorIs(t, err, ErrNoKey)
 }
+
+func TestLlamaExtractKeepsTheJobKeyOnceTheJobExists(t *testing.T) {
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		seen = append(seen, auth)
+		switch {
+		case r.URL.Path == "/api/v1/beta/files":
+			_, _ = w.Write([]byte(`{"id":"f1"}`))
+		case r.URL.Path == "/api/v2/extract":
+			_, _ = w.Write([]byte(`{"id":"j1"}`))
+		default:
+			w.WriteHeader(http.StatusTooManyRequests)
+		}
+	}))
+	defer srv.Close()
+	var reported []string
+	l := NewLlamaExtract("first-key,second-key", srv.URL, "").WithTracking(nil, func(n int64, key string) {
+		reported = append(reported, key)
+	})
+	_, err := l.Extract(context.Background(), "cv.pdf", []byte("x"), map[string]any{}, "s")
+	require.Error(t, err)
+	require.Len(t, reported, 1, "the job's credit is reported once, even when the wait fails")
+	assert.Len(t, seen, 3, "a refused poll does not start the extraction again with another key")
+	assert.Equal(t, []string{reported[0], reported[0], reported[0]}, seen)
+}
