@@ -46,14 +46,14 @@ func splitKeys(s string) []string {
 	return out
 }
 
-// pickKeys is the token an admin set (a comma separated list too) when it gives a key, else the env keys.
+// pickKeys is the keys an admin set (a comma separated list too) and the env keys, pooled (each once), so every
+// key takes its turn.
 func pickKeys(admin func() string, env string) []string {
+	token := ""
 	if admin != nil {
-		if k := splitKeys(admin()); len(k) > 0 {
-			return k
-		}
+		token = admin()
 	}
-	return splitKeys(env)
+	return splitKeys(token + "," + env)
 }
 
 // order is the keys to try for one call: from the next key round, resting keys last.

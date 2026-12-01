@@ -16,7 +16,8 @@ import (
 func TestSplitAndPickKeys(t *testing.T) {
 	assert.Equal(t, []string{"a", "b"}, splitKeys(" a, ,b,a "))
 	assert.Empty(t, splitKeys(""))
-	assert.Equal(t, []string{"x", "y"}, pickKeys(func() string { return "x,y" }, "a"), "the admin keys win")
+	assert.Equal(t, []string{"x", "y", "a"}, pickKeys(func() string { return "x,y" }, "a"), "admin and env keys pooled")
+	assert.Equal(t, []string{"a", "x"}, pickKeys(func() string { return "a,x" }, "a"), "a key in both counts once")
 	assert.Equal(t, []string{"a", "b"}, pickKeys(func() string { return "" }, "a,b"), "no admin key: the env ones")
 	assert.Equal(t, []string{"a"}, pickKeys(nil, "a"))
 }
