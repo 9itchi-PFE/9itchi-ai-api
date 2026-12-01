@@ -211,7 +211,7 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 		system = rewriteSummarySystem
 	}
 	system += rewriteGoalRules[req.Goal]
-	prompt := fmt.Sprintf("Language: %s\nTarget internship: %s\nText:\n<<<\n%s\n>>>", lang, strings.TrimSpace(req.JobTitle), text)
+	prompt := fmt.Sprintf("Language: %s\nTarget internship: %s\n%sText:\n<<<\n%s\n>>>", lang, strings.TrimSpace(req.JobTitle), avoidLines(req.AvoidVerbs, req.AvoidMeasures), text)
 	reply, apiErr := s.complete(ctx, "rewrite", system, prompt)
 	if apiErr != nil {
 		return nil, apiErr
@@ -341,4 +341,26 @@ func (s *aiService) DraftEmail(ctx context.Context, _ string, req api.DraftEmail
 		return nil, apiError(http.StatusBadGateway, "AI provider error")
 	}
 	return &parsed, nil
+}
+
+// avoidLines tells the AI what the other lines of the CV already use, so lines fixed one by one do not all open with
+// the same verb nor measure the same thing. Empty when there is nothing to avoid.
+func avoidLines(verbs, measures []string) string {
+	list := func(xs []string) string {
+		var out []string
+		for _, x := range xs {
+			if x = strings.TrimSpace(x); x != "" && len(out) < 40 {
+				out = append(out, x)
+			}
+		}
+		return strings.Join(out, ", ")
+	}
+	var b strings.Builder
+	if v := list(verbs); v != "" {
+		b.WriteString("Verbs already opening other lines of this CV, do not open with them: " + v + "\n")
+	}
+	if m := list(measures); m != "" {
+		b.WriteString("Measures already used in other lines of this CV, measure something else when the line allows it: " + m + "\n")
+	}
+	return b.String()
 }

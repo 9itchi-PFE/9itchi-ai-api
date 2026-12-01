@@ -120,6 +120,10 @@ type RewriteSectionRequest struct {
 	// Goal is the CV check rule the line breaks, so the suggestions fix that one: "quantify" (every suggestion holds a
 	// figure or a [NOMBRE] / [NUMBER] mark), "shorten", "numbers", "verb", "person".
 	Goal string `json:"goal" binding:"omitempty,oneof=quantify shorten numbers verb person"`
+	// AvoidVerbs are the opening verbs already used by the other lines of the CV, and AvoidMeasures the measures
+	// already used there ("utilisateurs", "ms"), so a CV fixed line by line does not repeat them.
+	AvoidVerbs    []string `json:"avoid_verbs" binding:"max=80,dive,max=60"`
+	AvoidMeasures []string `json:"avoid_measures" binding:"max=80,dive,max=60"`
 }
 
 // Rewrite goals, one per CV check rule a line can break.
