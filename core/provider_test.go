@@ -151,7 +151,10 @@ func TestDefaultProvidersKnowsBoth(t *testing.T) {
 
 func TestProviderUsesAdminKeyAndReportsTokens(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "admin-key", r.Header.Get("x-goog-api-key"))
+		if r.Header.Get("x-goog-api-key") != "admin-key" {
+			w.WriteHeader(http.StatusUnauthorized) // the env key is refused here: the pool moves on to the admin key
+			return
+		}
 		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"hi"}]}}],"usageMetadata":{"totalTokenCount":42}}`))
 	}))
 	defer srv.Close()
