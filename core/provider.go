@@ -30,24 +30,18 @@ type ProviderConfig struct {
 	APIKey  string
 	Model   string
 	BaseURL string
-	// Key, when set and non-empty, overrides APIKey (the token an admin set from the dashboard).
+	// Key, when set and non-empty, overrides APIKey (the token an admin set from the dashboard). Both may be a
+	// comma separated list: calls take turns over the keys (core/keys.go).
 	Key func() string
-	// Usage, when set, receives the tokens (or documents) a successful call consumed.
-	Usage func(amount int64)
+	// Usage, when set, receives the tokens (or documents) a successful call consumed and the key it used.
+	Usage func(amount int64, key string)
 }
 
-func (c ProviderConfig) key() string {
-	if c.Key != nil {
-		if k := c.Key(); k != "" {
-			return k
-		}
-	}
-	return c.APIKey
-}
+func (c ProviderConfig) keys() []string { return pickKeys(c.Key, c.APIKey) }
 
-func (c ProviderConfig) report(amount int64) {
+func (c ProviderConfig) report(amount int64, key string) {
 	if c.Usage != nil && amount > 0 {
-		c.Usage(amount)
+		c.Usage(amount, key)
 	}
 }
 

@@ -48,8 +48,8 @@ func (g *Gemini) CompleteImage(ctx context.Context, system, prompt string, img I
 }
 
 func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any) (string, error) {
-	apiKey := g.cfg.key()
-	if apiKey == "" {
+	keys := g.cfg.keys()
+	if len(keys) == 0 {
 		return "", ErrNoKey
 	}
 	body, _ := json.Marshal(map[string]any{
@@ -74,29 +74,33 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 			TotalTokenCount int64 `json:"totalTokenCount"`
 		} `json:"usageMetadata"`
 	}
-	// Gemini answers 503 during demand spikes; retry a few times with a growing pause.
-	var err error
-	for attempt := 0; attempt < 4; attempt++ {
-		var req *http.Request
-		req, err = http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-		if err != nil {
-			return "", err
+	// Gemini answers 503 during demand spikes; retry a few times with a growing pause. A refused key gives way to
+	// the next one.
+	key, err := withKeys("gemini", keys, func(apiKey string) error {
+		var err error
+		for attempt := 0; attempt < 4; attempt++ {
+			var req *http.Request
+			req, err = http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+			if err != nil {
+				return err
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("x-goog-api-key", apiKey)
+			if err = doJSON(g.http, req, &out); err == nil || err.Error() != "status 503" {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(attempt+1) * 2 * time.Second):
+			}
 		}
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("x-goog-api-key", apiKey)
-		if err = doJSON(g.http, req, &out); err == nil || err.Error() != "status 503" {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return "", ctx.Err()
-		case <-time.After(time.Duration(attempt+1) * 2 * time.Second):
-		}
-	}
+		return err
+	})
 	if err != nil {
 		return "", err
 	}
-	g.cfg.report(out.UsageMetadata.TotalTokenCount)
+	g.cfg.report(out.UsageMetadata.TotalTokenCount, key)
 	var sb strings.Builder
 	if len(out.Candidates) > 0 {
 		for _, p := range out.Candidates[0].Content.Parts {
