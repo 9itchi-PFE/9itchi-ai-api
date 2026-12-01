@@ -355,3 +355,15 @@ func TestNewProviderChainWithTrackerKeepsKeylessProviders(t *testing.T) {
 	chain := NewProviderChain(utils.AppConfig{AIProviders: []string{"gemini", "openai"}}, core.DefaultProviders(), tracker)
 	assert.Len(t, chain.Providers, 2, "an admin can set the token later")
 }
+
+func TestRewriteSectionAvoidsWhatOtherLinesUse(t *testing.T) {
+	llm := &fakeLLM{reply: `{"suggestions":["Automatisé le déploiement de [NOMBRE] instances."]}`}
+	req := api.RewriteSectionRequest{Section: "bullet", Text: "Développé des scripts Ansible.", Goal: api.GoalQuantify, AvoidVerbs: []string{"Développé", " ", "Conçu"}, AvoidMeasures: []string{"utilisateurs"}}
+	_, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", req)
+	require.Nil(t, apiErr)
+	assert.Contains(t, llm.prompt, "do not open with them: Développé, Conçu\n")
+	assert.Contains(t, llm.prompt, "measure something else when the line allows it: utilisateurs\n")
+
+	_, _ = newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "t"})
+	assert.NotContains(t, llm.prompt, "already")
+}
