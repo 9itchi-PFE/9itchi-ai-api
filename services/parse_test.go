@@ -86,33 +86,47 @@ func TestParseResumeDoesNotAskAgainForAnEmptyPicture(t *testing.T) {
 	assert.Equal(t, 1, llm.calls, "a vision call is not spent twice on a picture that is not a CV")
 }
 
-func TestParseResumeFallsBackFromTheExtractor(t *testing.T) {
-	cases := map[string]*fakeExtractor{
-		"extractor down":  {err: errors.New("llamaindex 500")},
-		"extractor empty": {out: `{}`},
-		"extractor junk":  {out: `not json`},
-	}
-	for name, ext := range cases {
-		llm := &seqLLM{replies: []string{okCV}}
-		res, apiErr := NewAiService(repositories.NewAiRepository(), llm, ext).ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
-		require.Nil(t, apiErr, name)
-		assert.Equal(t, "Ines Mansour", res.Content.Contact.Name, name)
-		assert.Equal(t, 1, ext.calls, name+": the extractor bills per document, one try")
-		assert.Equal(t, 1, llm.calls, name)
-	}
-
+func TestParseResumeTriesTheProvidersBeforeTheExtractor(t *testing.T) {
+	// The chain (Groq first in AI_PROVIDERS) reads the CV: LlamaIndex, billed per document, is not called.
 	ext := &fakeExtractor{out: okCV}
-	llm := &seqLLM{replies: []string{`{}`}}
+	llm := &seqLLM{replies: []string{okCV}}
 	res, apiErr := NewAiService(repositories.NewAiRepository(), llm, ext).ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
 	require.Nil(t, apiErr)
 	assert.Equal(t, "Ines Mansour", res.Content.Contact.Name)
-	assert.Zero(t, llm.calls, "a usable extraction is kept")
+	assert.Equal(t, 1, llm.calls)
+	assert.Zero(t, ext.calls, "a usable read by the providers is kept: no extraction")
+
+	// The providers find nothing twice: LlamaIndex is the last resort, once.
+	ext = &fakeExtractor{out: okCV}
+	llm = &seqLLM{replies: []string{`{}`}}
+	res, apiErr = NewAiService(repositories.NewAiRepository(), llm, ext).ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
+	require.Nil(t, apiErr)
+	assert.Equal(t, "Ines Mansour", res.Content.Contact.Name)
+	assert.Equal(t, 2, llm.calls)
+	assert.Equal(t, 1, ext.calls)
 	assert.Contains(t, ext.system, cvContentRules, "both readers follow the same reading rules")
 
-	_, apiErr = NewAiService(repositories.NewAiRepository(), &seqLLM{replies: []string{okCV}}, &fakeExtractor{out: okCV}).
+	// Every provider failed (or none is configured): LlamaIndex still reads it.
+	for name, failing := range map[string]*fakeLLM{"providers failed": {err: errors.New("all failed")}, "no provider": {err: core.ErrNoProvider}} {
+		ext = &fakeExtractor{out: okCV}
+		res, apiErr = NewAiService(repositories.NewAiRepository(), failing, ext).ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
+		require.Nil(t, apiErr, name)
+		assert.Equal(t, "Ines Mansour", res.Content.Contact.Name, name)
+	}
+
+	// Both fail: the last reader's error.
+	_, apiErr = NewAiService(repositories.NewAiRepository(), &fakeLLM{err: errors.New("all failed")}, &fakeExtractor{err: errors.New("llamaindex 500")}).
+		ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
+	require.NotNil(t, apiErr)
+	assert.Equal(t, http.StatusBadGateway, apiErr.Code)
+
+	// Blank text is the caller's error: no reader is asked after it.
+	ext = &fakeExtractor{out: okCV}
+	_, apiErr = NewAiService(repositories.NewAiRepository(), &seqLLM{replies: []string{okCV}}, ext).
 		ParseResume(context.Background(), api.ParseResumeRequest{Text: "  "})
 	require.NotNil(t, apiErr)
-	assert.Equal(t, http.StatusBadRequest, apiErr.Code, "blank text is the caller's error, whatever the reader")
+	assert.Equal(t, http.StatusBadRequest, apiErr.Code)
+	assert.Zero(t, ext.calls)
 }
 
 func TestParseRulesAreShared(t *testing.T) {
