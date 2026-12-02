@@ -23,7 +23,7 @@ func TestExtractBook(t *testing.T) {
 ]}` + "\n```"}
 	res, apiErr := newSvc(llm).ExtractBook(context.Background(), api.ExtractBookRequest{
 		Company: "Novapay Systems", Today: "2026-11-24",
-		Pages: []api.BookPage{{Page: 3, Text: " Sujet NP-01… 800 DT par mois "}, {Page: 4, Text: "suite"}, {Page: 5, Text: "   "}},
+		Pages: []api.BookPage{{Page: 3, Text: " Sujet NP-01… X DT par mois "}, {Page: 4, Text: "suite"}, {Page: 5, Text: "   "}},
 	})
 	require.Nil(t, apiErr)
 	assert.Equal(t, "Novapay Systems", res.Company, "the company the team gave wins")

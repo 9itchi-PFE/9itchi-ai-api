@@ -17,8 +17,12 @@ import (
 func foldText(s string) string {
 	chain := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
 	s, _, _ = transform.String(chain, strings.ToLower(s))
+	// CVs pasted from PDFs write "dʼune" or "d’une", models answer "d'une": one apostrophe, so the texts compare equal.
+	s = apostrophes.Replace(s)
 	return strings.Join(strings.Fields(s), " ")
 }
+
+var apostrophes = strings.NewReplacer("ʼ", "'", "’", "'", "‘", "'", "`", "'", "´", "'")
 
 // cleanKeywords fits the model's keywords into limits: trimmed, no blank, none over MaxKeywordLen runes, each once
 // (case and accent insensitive), at most MaxKeywords, in the order given.
@@ -263,6 +267,22 @@ func notGlued(original string, suggestions []string) []string {
 	}
 	if len(kept) == 0 {
 		return suggestions
+	}
+	return kept
+}
+
+// maxBulletRunes is the CV check's longest line (resume-api core.MaxBulletRunes, rule short_bullets): the client
+// refuses a suggestion over it, since applying it would raise that rule.
+const maxBulletRunes = 200
+
+// fitting keeps, in order, the suggestions of at most maxBulletRunes characters; none fits: nil, so the caller can
+// ask again.
+func fitting(suggestions []string) []string {
+	var kept []string
+	for _, s := range suggestions {
+		if utf8.RuneCountInString(strings.TrimSpace(s)) <= maxBulletRunes {
+			kept = append(kept, s)
+		}
 	}
 	return kept
 }

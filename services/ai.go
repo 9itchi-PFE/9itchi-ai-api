@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"9itchi-ai-api/core"
 	"9itchi-ai-api/models"
@@ -153,6 +155,31 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 		system += rewriteFreeRule
 	}
 	prompt := fmt.Sprintf("Language: %s\nTarget internship: %s\n%sText:\n<<<\n%s\n>>>", lang, strings.TrimSpace(req.JobTitle), avoidLines(avoidVerbs, req.AvoidMeasures), text)
+	suggestions, apiErr := s.suggest(ctx, system, prompt, text, req.Goal)
+	if apiErr != nil {
+		return nil, apiErr
+	}
+	// A bullet that fits the CV check's line length must stay within it: the client refuses a longer proposal (it
+	// would raise short_bullets). None fits: asked once more with the lengths it gave, else the first answer stands.
+	if req.Section != "summary" && utf8.RuneCountInString(text) <= maxBulletRunes {
+		if fit := fitting(suggestions); len(fit) > 0 {
+			suggestions = fit
+		} else {
+			again := prompt + fmt.Sprintf("\nYour previous suggestions were %s characters long: every suggestion must be at most %d characters. Write the line more compactly, keeping every tool, action and the object.",
+				lengths(suggestions), maxBulletRunes)
+			if retry, err := s.suggest(ctx, system, again, text, req.Goal); err == nil {
+				if fit := fitting(retry); len(fit) > 0 {
+					suggestions = fit
+				}
+			}
+		}
+	}
+	return &api.RewriteSectionResponse{Suggestions: suggestions, Warnings: rewriteWarnings(text, suggestions)}, nil
+}
+
+// suggest asks the model for suggestions and keeps those that fix the goal without breaking the line: a figure for
+// quantify, the original's figures, verb and content for in-place goals, no figure glued to the last noun.
+func (s *aiService) suggest(ctx context.Context, system, prompt, text, goal string) ([]string, *models.ApiError) {
 	reply, apiErr := s.complete(ctx, "rewrite", system, prompt)
 	if apiErr != nil {
 		return nil, apiErr
@@ -162,38 +189,46 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 		utils.Logger.Logger.Warnw("ai rewrite: unreadable reply", "error", err)
 		return nil, apiError(http.StatusBadGateway, "AI provider error")
 	}
-	out := &api.RewriteSectionResponse{Suggestions: []string{}, Warnings: []string{}}
+	out := []string{}
 	for _, sug := range parsed.Suggestions {
 		sug = strings.TrimSpace(sug)
 		if sug == "" {
 			continue
 		}
-		out.Suggestions = append(out.Suggestions, truncate(sug, api.MaxSuggestionLen))
-		if len(out.Suggestions) == api.MaxSuggestions {
+		out = append(out, truncate(sug, api.MaxSuggestionLen))
+		if len(out) == api.MaxSuggestions {
 			break
 		}
 	}
-	if len(out.Suggestions) == 0 {
+	if len(out) == 0 {
 		return nil, apiError(http.StatusBadGateway, "AI provider error")
 	}
-	if req.Goal == api.GoalQuantify {
-		out.Suggestions = notUsers(text, withFigure(out.Suggestions))
+	if goal == api.GoalQuantify {
+		out = notUsers(text, withFigure(out))
 	}
 	// Fixing the number style may turn a small count into words; any other rewrite keeps the original's figures.
-	if req.Goal != api.GoalNumbers {
-		out.Suggestions = keepingFigures(text, out.Suggestions)
+	if goal != api.GoalNumbers {
+		out = keepingFigures(text, out)
 	}
-	if keepsVerbGoals[req.Goal] {
-		out.Suggestions = keepingOpening(text, out.Suggestions)
+	if keepsVerbGoals[goal] {
+		out = keepingOpening(text, out)
 	}
-	if keepsContentGoals[req.Goal] {
-		out.Suggestions = keepingContent(text, out.Suggestions)
+	if keepsContentGoals[goal] {
+		out = keepingContent(text, out)
 	}
-	if req.Goal == api.GoalQuantify {
-		out.Suggestions = notGlued(text, out.Suggestions) // last: a preference among the lines that kept their facts
+	if goal == api.GoalQuantify {
+		out = notGlued(text, out) // last: a preference among the lines that kept their facts
 	}
-	out.Warnings = rewriteWarnings(text, out.Suggestions)
 	return out, nil
+}
+
+// lengths lists the character counts of suggestions ("207, 212") for the retry prompt.
+func lengths(suggestions []string) string {
+	var out []string
+	for _, s := range suggestions {
+		out = append(out, strconv.Itoa(utf8.RuneCountInString(s)))
+	}
+	return strings.Join(out, ", ")
 }
 
 func (s *aiService) ATSScore(_ context.Context, req api.ATSScoreRequest) (*api.ATSScoreResponse, *models.ApiError) {
