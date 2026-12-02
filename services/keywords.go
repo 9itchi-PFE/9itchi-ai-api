@@ -198,6 +198,104 @@ func notUsers(text string, suggestions []string) []string {
 	return kept
 }
 
+// inPlaceGoals edit the line where it stands and keep its opening verb: no "different verb" rule, no verbs to
+// avoid. Only a free rewrite and the verb goal reshape the opening.
+var inPlaceGoals = map[string]bool{api.GoalQuantify: true, api.GoalNumbers: true, api.GoalPerson: true, api.GoalShorten: true}
+
+// keepsContentGoals must keep everything the line says (shorten drops details by design, a free rewrite may too).
+var keepsContentGoals = map[string]bool{api.GoalQuantify: true, api.GoalNumbers: true, api.GoalPerson: true, api.GoalVerb: true}
+
+// keepsVerbGoals keep the line's opening verb (no_first_person must drop "J'ai", the verb goal chooses a verb).
+var keepsVerbGoals = map[string]bool{api.GoalQuantify: true, api.GoalNumbers: true, api.GoalShorten: true}
+
+// openingWord is the first word of a line, folded ("Conçu" -> "concu"), "" when there is none.
+func openingWord(s string) string {
+	folded, _, _ := transform.String(stripMarks, strings.ToLower(s))
+	words := strings.FieldsFunc(folded, func(r rune) bool { return !unicode.IsLetter(r) })
+	if len(words) == 0 {
+		return ""
+	}
+	return words[0]
+}
+
+// keepingOpening keeps, in order, the suggestions that open with the original's verb: a rule that adds a figure,
+// fixes a number or shortens the line does not swap "Conçu" for "Généré". None does: all are kept.
+func keepingOpening(original string, suggestions []string) []string {
+	verb := openingWord(original)
+	if verb == "" {
+		return suggestions
+	}
+	var kept []string
+	for _, s := range suggestions {
+		if openingWord(s) == verb {
+			kept = append(kept, s)
+		}
+	}
+	if len(kept) == 0 {
+		return suggestions
+	}
+	return kept
+}
+
+// minContentKept is the share of the original's content words a suggestion must keep to count as the same line.
+const minContentKept = 0.8
+
+// contentFiller are words of 4 letters or more that carry no fact of the line (folded, no accents).
+var contentFiller = map[string]bool{"avec": true, "pour": true, "dans": true, "sans": true, "leur": true, "leurs": true,
+	"cette": true, "entre": true, "ainsi": true, "aussi": true, "plus": true, "tres": true, "with": true, "from": true,
+	"into": true, "that": true, "this": true, "their": true, "also": true, "very": true, "nombre": true, "number": true}
+
+// contentWords are the stems of the words that carry a line's facts (actions, tools, objects): folded, 4 letters or
+// more, filler out, cut to 6 letters so "configuré" matches "configurés" and "deploy" "deployment".
+func contentWords(s string) map[string]bool {
+	folded, _, _ := transform.String(stripMarks, strings.ToLower(s))
+	out := map[string]bool{}
+	for _, w := range strings.FieldsFunc(folded, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if r := []rune(w); len(r) >= 4 && !contentFiller[w] {
+			out[string(r[:min(len(r), 6)])] = true
+		}
+	}
+	return out
+}
+
+// contentKept is the share of the original's content words found in a suggestion.
+func contentKept(original map[string]bool, suggestion string) float64 {
+	have := contentWords(suggestion)
+	kept := 0
+	for w := range original {
+		if have[w] {
+			kept++
+		}
+	}
+	return float64(kept) / float64(len(original))
+}
+
+// keepingContent keeps, in order, the suggestions that still say what the original says (at least minContentKept of
+// its content words): an in-place edit adds a figure or fixes a word, it never rebuilds the line around one clause
+// and drops its tools. None does: only the one that keeps the most. A line of fewer than three content words is
+// not checked.
+func keepingContent(original string, suggestions []string) []string {
+	words := contentWords(original)
+	if len(words) < 3 {
+		return suggestions
+	}
+	var kept []string
+	best, bestShare := "", -1.0
+	for _, s := range suggestions {
+		share := contentKept(words, s)
+		if share >= minContentKept {
+			kept = append(kept, s)
+		}
+		if share > bestShare {
+			best, bestShare = s, share
+		}
+	}
+	if len(kept) == 0 {
+		return []string{best}
+	}
+	return kept
+}
+
 // withFigure keeps the suggestions that show a figure, in order; none does: all are kept, the caller decides.
 func withFigure(suggestions []string) []string {
 	var with []string
