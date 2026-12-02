@@ -50,5 +50,25 @@
         "FreeRTOS"
       ]
     }
+  },
+  {
+    "id": "parse-04",
+    "op": "parse",
+    "note": "Libellé « Stage d'été : » au-dessus des puces : c'est le type de stage, pas une puce.",
+    "input": {
+      "text": "Rania Ayadi\nrania.ayadi@exemple.tn · Sfax\n\nExpérience professionnelle\nAgence logicielle, Stagiaire DevOps\n06/2025 — 08/2025 | Sfax\nStage dʼété :\n• Conçu un pipeline CI/CD multi-stage avec GitLab CI pour une application web de gestion hôtelière.\n• Conteneurisé l'application avec Docker et Docker Compose.\n\nCompétences\nDocker, GitLab CI, Linux"
+    },
+    "expect": {
+      "name": "Rania Ayadi",
+      "email": "rania.ayadi@exemple.tn",
+      "skills_include": [
+        "Docker",
+        "GitLab CI"
+      ],
+      "bullets_exclude": [
+        "stage d'ete :",
+        "stage dʼete"
+      ]
+    }
   }
 ]

@@ -130,6 +130,23 @@ func TestParseResumeNewSectionsAndChanges(t *testing.T) {
 	assert.Contains(t, llm.system, "past tense")
 }
 
+func TestParseResumeDropsKindLabels(t *testing.T) {
+	llm := &fakeLLM{reply: `{"language":"fr","experience":[
+	 {"company":"All Soft Multimedia","title":"Stagiaire DevOps","description":["Réalisé stage dʼété :","Conçu un pipeline CI/CD multi-stage avec GitLab CI"]},
+	 {"company":"A","title":"B","kind":"PFE","description":["Stage d’été :","Missions du stage :","Contenerisé l'application avec Docker"]},
+	 {"company":"C","title":"D","description":["Technologies utilisées :","Automatisé les tests"]}]}`}
+	res, apiErr := newSvc(llm).ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
+	require.Nil(t, apiErr)
+	e := res.Content.Experience
+	assert.Equal(t, []string{"Conçu un pipeline CI/CD multi-stage avec GitLab CI"}, e[0].Description, "a label is not a bullet")
+	assert.Equal(t, "stage dʼété", e[0].Kind, "the label fills an empty kind")
+	assert.Equal(t, []string{"Contenerisé l'application avec Docker"}, e[1].Description)
+	assert.Equal(t, "PFE", e[1].Kind, "an existing kind is kept")
+	assert.Equal(t, []string{"Technologies utilisées :", "Automatisé les tests"}, e[2].Description, "other lines ending in a colon stay")
+	assert.Equal(t, "", e[2].Kind)
+	assert.Contains(t, llm.system, "is not a bullet")
+}
+
 func TestParseResumeLimitsAndLanguage(t *testing.T) {
 	long := strings.Repeat("a", 6000)
 	llm := &fakeLLM{reply: `{"language":"de","summary":"` + long + `","skills":["` + strings.Repeat("s", 150) + `"]}`}

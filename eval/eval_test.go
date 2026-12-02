@@ -45,6 +45,9 @@ func TestCheckMatchParseBook(t *testing.T) {
 		Skills: []string{"Python"}, SkillGroups: []api.SkillGroup{{Items: []string{"Docker"}}}}}
 	assert.Empty(t, CheckParse(p, Expect{Name: "yasmine ben salah", Email: "Y@exemple.tn", SkillsInclude: []string{"docker", "python"}}))
 	assert.Len(t, CheckParse(p, Expect{SkillsInclude: []string{"Kotlin"}}), 1)
+	p.Content.Experience = []api.Experience{{Description: []string{"Réalisé stage d'été :", "Conçu un pipeline"}}}
+	assert.Len(t, CheckParse(p, Expect{BulletsExclude: []string{"stage d'ete"}}), 1, "accents folded")
+	assert.Empty(t, CheckParse(p, Expect{BulletsExclude: []string{"PFE"}}))
 
 	two, nine := 2, 9
 	b := &api.ExtractedBook{Company: "Novapay Systems", Topics: []api.ExtractedTopic{{Ref: "NP-01", Page: &two}, {Ref: "NP-02", Page: &nine}}}
