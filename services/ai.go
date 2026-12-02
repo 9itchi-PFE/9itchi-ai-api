@@ -146,7 +146,13 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 		system = rewriteSummarySystem
 	}
 	system += rewriteGoalRules[req.Goal]
-	prompt := fmt.Sprintf("Language: %s\nTarget internship: %s\n%sText:\n<<<\n%s\n>>>", lang, strings.TrimSpace(req.JobTitle), avoidLines(req.AvoidVerbs, req.AvoidMeasures), text)
+	avoidVerbs := req.AvoidVerbs
+	if inPlaceGoals[req.Goal] {
+		avoidVerbs = nil // an in-place edit keeps the line's own opening verb, even if another line uses it
+	} else if req.Section != "summary" {
+		system += rewriteFreeRule
+	}
+	prompt := fmt.Sprintf("Language: %s\nTarget internship: %s\n%sText:\n<<<\n%s\n>>>", lang, strings.TrimSpace(req.JobTitle), avoidLines(avoidVerbs, req.AvoidMeasures), text)
 	reply, apiErr := s.complete(ctx, "rewrite", system, prompt)
 	if apiErr != nil {
 		return nil, apiErr
@@ -176,6 +182,12 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 	// Fixing the number style may turn a small count into words; any other rewrite keeps the original's figures.
 	if req.Goal != api.GoalNumbers {
 		out.Suggestions = keepingFigures(text, out.Suggestions)
+	}
+	if keepsVerbGoals[req.Goal] {
+		out.Suggestions = keepingOpening(text, out.Suggestions)
+	}
+	if keepsContentGoals[req.Goal] {
+		out.Suggestions = keepingContent(text, out.Suggestions)
 	}
 	out.Warnings = rewriteWarnings(text, out.Suggestions)
 	return out, nil

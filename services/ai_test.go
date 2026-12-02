@@ -235,7 +235,7 @@ func TestRewriteSection(t *testing.T) {
 	assert.Equal(t, []string{"DÃ©veloppÃ© en React la page de rÃ©servation, utilisÃ©e pour [NOMBRE] rendez-vous par mois.", "b", "c"}, res.Suggestions)
 	assert.Contains(t, llm.prompt, "Language: fr")
 	assert.Contains(t, llm.prompt, "Stage React")
-	assert.Equal(t, rewriteBulletSystem, llm.system)
+	assert.Equal(t, rewriteBulletSystem+rewriteFreeRule, llm.system, "a free rewrite may reshape the line and vary the verbs")
 
 	llm = &fakeLLM{reply: `{"suggestions":["` + strings.Repeat("x", 900) + `"]}`}
 	res, apiErr = newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "summary", Text: "t", Language: "en"})
@@ -338,8 +338,9 @@ func TestRewriteSectionQuantify(t *testing.T) {
 	llm := &fakeLLM{reply: `{"suggestions":["Développé un module C++ d'alerte.","Développé un module C++ d'alerte pour [NOMBRE] terminaux.","Réduit de 30 % les arrêts."]}`}
 	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "Développé un module C++ d'alerte.", Goal: api.GoalQuantify})
 	require.Nil(t, apiErr)
-	assert.Equal(t, []string{"Développé un module C++ d'alerte pour [NOMBRE] terminaux.", "Réduit de 30 % les arrêts."}, res.Suggestions)
-	assert.Equal(t, rewriteBulletSystem+rewriteQuantifyRule, llm.system)
+	assert.Equal(t, []string{"Développé un module C++ d'alerte pour [NOMBRE] terminaux."}, res.Suggestions,
+		"a suggestion that drops the line (and invents 30 %) is not a figure added to it")
+	assert.Equal(t, rewriteBulletSystem+rewriteQuantifyRule, llm.system, "an in-place edit: no different-verb rule")
 
 	// No suggestion shows a figure: all are kept, the client offers to edit the line instead.
 	llm = &fakeLLM{reply: `{"suggestions":["Développé un module C++ d'alerte."]}`}
@@ -375,13 +376,76 @@ func TestNewProviderChainWithTrackerKeepsKeylessProviders(t *testing.T) {
 }
 
 func TestRewriteSectionAvoidsWhatOtherLinesUse(t *testing.T) {
-	llm := &fakeLLM{reply: `{"suggestions":["Automatisé le déploiement de [NOMBRE] instances."]}`}
-	req := api.RewriteSectionRequest{Section: "bullet", Text: "Développé des scripts Ansible.", Goal: api.GoalQuantify, AvoidVerbs: []string{"Développé", " ", "Conçu"}, AvoidMeasures: []string{"utilisateurs"}}
-	_, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", req)
+	llm := &fakeLLM{reply: `{"suggestions":["Optimisé des scripts Ansible pour [NOMBRE] serveurs."]}`}
+	free := api.RewriteSectionRequest{Section: "bullet", Text: "Développé des scripts Ansible.", AvoidVerbs: []string{"Développé", " ", "Conçu"}, AvoidMeasures: []string{"utilisateurs"}}
+	_, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", free)
 	require.Nil(t, apiErr)
-	assert.Contains(t, llm.prompt, "do not open with them: Développé, Conçu\n")
+	assert.Contains(t, llm.prompt, "do not open with them: Développé, Conçu\n", "a free rewrite varies the opening verb")
 	assert.Contains(t, llm.prompt, "measure something else when the line allows it: utilisateurs\n")
+	assert.Contains(t, llm.system, rewriteFreeRule)
+
+	verb := free
+	verb.Goal = api.GoalVerb
+	_, _ = newSvc(llm).RewriteSection(context.Background(), "u1", verb)
+	assert.Contains(t, llm.prompt, "do not open with them", "the verb goal chooses the opening verb")
+
+	for _, goal := range []string{api.GoalQuantify, api.GoalNumbers, api.GoalPerson, api.GoalShorten} {
+		quantify := free
+		quantify.Goal = goal
+		_, _ = newSvc(llm).RewriteSection(context.Background(), "u1", quantify)
+		assert.NotContains(t, llm.prompt, "do not open with them", goal+": an in-place edit keeps the line's own verb")
+		assert.NotContains(t, llm.system, rewriteFreeRule, goal)
+	}
+	assert.Contains(t, llm.prompt, "measure something else", "other lines' measures still steer the figure")
 
 	_, _ = newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "t"})
 	assert.NotContains(t, llm.prompt, "already")
+}
+
+func TestRewriteQuantifyKeepsTheWholeLine(t *testing.T) {
+	orig := "Conteneurisé lʼapplication avec Docker et configuré des GitLab Runners pour automatiser le déploiement sur une machine virtuelle via SSH."
+	gutted := "Paramétré les GitLab Runners pour exécuter [NOMBRE] tests par pipeline"
+	kept := "Conteneurisé lʼapplication avec Docker et configuré des GitLab Runners pour automatiser le déploiement sur [NOMBRE] machines virtuelles via SSH."
+	timed := "Conteneurisé lʼapplication avec Docker et configuré des GitLab Runners pour automatiser en [NOMBRE] minutes le déploiement sur une machine virtuelle via SSH."
+	llm := &fakeLLM{reply: `{"suggestions":["` + gutted + `","` + kept + `","` + timed + `"]}`}
+	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify,
+		AvoidVerbs: []string{"Conteneurisé", "Configuré"}})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{kept, timed}, res.Suggestions, "the suggestion rebuilt around one clause, without Docker, the VM and SSH, is dropped")
+	assert.NotContains(t, llm.prompt, "Conteneurisé, Configuré", "the line may keep its own opening verb")
+	assert.Contains(t, llm.system, "never add an activity")
+
+	// Only gutted suggestions: the one that keeps the most of the line is offered, not all of them.
+	llm = &fakeLLM{reply: `{"suggestions":["` + gutted + `","Conteneurisé lʼapplication avec Docker en [NOMBRE] minutes."]}`}
+	res, apiErr = newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{"Conteneurisé lʼapplication avec Docker en [NOMBRE] minutes."}, res.Suggestions)
+}
+
+func TestRewriteQuantifyKeepsTheOpeningVerb(t *testing.T) {
+	orig := "Conçu un pipeline CI/CD multi-stage avec GitLab CI, intégrant les tests automatisés, le build, lʼanalyse de sécurité et le déploiement dʼune application web de gestion hôtelière."
+	swapped := "Généré un pipeline CI/CD multi-stage avec GitLab CI, intégrant les tests automatisés, le build, lʼanalyse de sécurité et le déploiement dʼune application web de gestion hôtelière avec [NOMBRE] étapes"
+	same := "Conçu un pipeline CI/CD multi-stage de [NOMBRE] étapes avec GitLab CI, intégrant les tests automatisés, le build, lʼanalyse de sécurité et le déploiement dʼune application web de gestion hôtelière."
+	llm := &fakeLLM{reply: `{"suggestions":["` + swapped + `","` + same + `"]}`}
+	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{same}, res.Suggestions, "Généré in place of Conçu is not a figure added to the line")
+
+	llm = &fakeLLM{reply: `{"suggestions":["` + swapped + `"]}`}
+	res, apiErr = newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{swapped}, res.Suggestions, "none keeps it: offered rather than nothing")
+
+	llm = &fakeLLM{reply: `{"suggestions":["Développé une API REST en Go pour le suivi des colis."]}`}
+	res, apiErr = newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: "J'ai développé une API REST en Go pour le suivi des colis.", Goal: api.GoalPerson})
+	require.Nil(t, apiErr)
+	assert.Len(t, res.Suggestions, 1, "dropping « J'ai » changes the first word by design")
+}
+
+func TestKeepingContent(t *testing.T) {
+	orig := "J'ai développé une API REST en Go pour le suivi des colis."
+	assert.Equal(t, []string{"Développé une API REST en Go pour le suivi des colis."},
+		keepingContent(orig, []string{"Développé une API REST en Go pour le suivi des colis.", "Conçu un service rapide."}), "dropping je keeps the facts")
+	assert.Equal(t, []string{"Led four developers."}, keepingContent("Led 4 developers.", []string{"Led four developers."}), "short lines are not checked")
+	assert.Equal(t, 1.0, contentKept(contentWords("Configuré le déploiement"), "configurés les déploiements"), "inflections match")
 }
