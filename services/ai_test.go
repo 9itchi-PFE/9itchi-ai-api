@@ -369,8 +369,9 @@ func TestRewriteSectionGoalsAndFigures(t *testing.T) {
 
 func TestNewProviderChainWithTrackerKeepsKeylessProviders(t *testing.T) {
 	tracker := statistics.New("http://127.0.0.1:1", "k")
-	chain := NewProviderChain(utils.AppConfig{AIProviders: []string{"gemini", "openai"}}, core.DefaultProviders(), tracker)
-	assert.Len(t, chain.Providers, 2, "an admin can set the token later")
+	chain := NewProviderChain(utils.AppConfig{AIProviders: []string{"groq", "gemini", "openai"}}, core.DefaultProviders(), tracker)
+	require.Len(t, chain.Providers, 3, "an admin can set the token later")
+	assert.Equal(t, "groq", chain.Providers[0].Name(), "Groq joins with a key set on the admin Crédits page")
 }
 
 func TestRewriteSectionAvoidsWhatOtherLinesUse(t *testing.T) {
