@@ -41,9 +41,10 @@ type Expect struct {
 	Mentions []string `json:"mentions"`
 	Absent   []string `json:"absent"` // words that must not appear (a pasted goal, a wrong company)
 	// parse
-	Name          string   `json:"name"`
-	Email         string   `json:"email"`
-	SkillsInclude []string `json:"skills_include"`
+	Name           string   `json:"name"`
+	Email          string   `json:"email"`
+	SkillsInclude  []string `json:"skills_include"`
+	BulletsExclude []string `json:"bullets_exclude"` // text no experience or project bullet may contain (a label line)
 	// book
 	Company string   `json:"company"`
 	Refs    []string `json:"refs"`
@@ -246,6 +247,20 @@ func CheckParse(res *api.ParseResumeResponse, e Expect) []string {
 	for _, s := range e.SkillsInclude {
 		if !containsFold(skills, s) {
 			f = append(f, fmt.Sprintf("skill %q missing", s))
+		}
+	}
+	var bullets []string
+	for _, x := range res.Content.Experience {
+		bullets = append(bullets, x.Description...)
+	}
+	for _, p := range res.Content.Projects {
+		bullets = append(bullets, p.Description...)
+	}
+	for _, s := range e.BulletsExclude {
+		for _, b := range bullets {
+			if strings.Contains(fold(b), fold(s)) {
+				f = append(f, fmt.Sprintf("bullet %q contains %q", b, s))
+			}
 		}
 	}
 	return f

@@ -2,6 +2,7 @@ package services
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -82,6 +83,7 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 		if strings.EqualFold(strings.TrimSpace(e.Kind), strings.TrimSpace(e.Title)) {
 			e.Kind = "" // the model sometimes copies the job title into the contract type
 		}
+		e.Description, e.Kind = dropKindLabels(e.Description, e.Kind)
 		if e.Company != "" || e.Title != "" || len(e.Description) > 0 {
 			out.Experience = append(out.Experience, e)
 		}
@@ -136,6 +138,57 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 		}
 	}
 	return out
+}
+
+// kindWords are the contract types a CV writes as a label above an entry's bullets ("Stage d'été :").
+var kindWords = []string{"stage d'ete", "stage pfe", "stage de fin d'etudes", "stage d'initiation", "stage ouvrier",
+	"stage de perfectionnement", "stage", "pfe", "summer internship", "internship", "alternance", "freelance", "cdi", "cdd", "civp"}
+
+// normKind lowercases, removes accents and unifies apostrophes (PDFs often give "ʼ" or "’").
+func normKind(s string) string {
+	n, _, _ := transform.String(stripMarks, strings.ToLower(strings.TrimSpace(s)))
+	return strings.NewReplacer("’", "'", "ʼ", "'", "`", "'").Replace(n)
+}
+
+// kindLabel reports whether line is only a contract-type label such as "Stage d'été :" (or the model's
+// rewrite of it, "Réalisé stage d'été :") rather than a real bullet, and returns the label without the colon.
+func kindLabel(line string) (string, bool) {
+	t := strings.TrimSpace(line)
+	if !strings.HasSuffix(t, ":") {
+		return "", false
+	}
+	label := strings.TrimSpace(strings.TrimSuffix(t, ":"))
+	words := strings.Fields(label)
+	if len(words) == 0 || len(words) > 5 {
+		return "", false
+	}
+	n := normKind(label)
+	for _, k := range kindWords {
+		if mentions(n, k) {
+			return label, true
+		}
+	}
+	return "", false
+}
+
+// dropKindLabels removes contract-type label lines from the bullets; the first one fills kind when it is empty.
+func dropKindLabels(desc []string, kind string) ([]string, string) {
+	out := make([]string, 0, len(desc))
+	for _, d := range desc {
+		if label, ok := kindLabel(d); ok {
+			if words := strings.Fields(label); kind == "" {
+				if len(words) > 1 && strings.HasSuffix(strings.ToLower(words[0]), "é") {
+					words = words[1:] // "Réalisé stage d'été" -> "stage d'été"
+				}
+				if k := strings.Join(words, " "); slices.Contains(kindWords, normKind(k)) {
+					kind = truncate(k, 100)
+				}
+			}
+			continue
+		}
+		out = append(out, d)
+	}
+	return out, kind
 }
 
 // cleanChanges keeps the known detail names once and caps the rewritten count at the number of bullets.
