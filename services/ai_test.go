@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"9itchi-ai-api/core"
 	"9itchi-ai-api/models/api"
@@ -450,13 +452,69 @@ func TestRewriteQuantifyRefusesAFigureGluedToTheLastNoun(t *testing.T) {
 	llm := &fakeLLM{reply: `{"suggestions":["` + glued + `","` + result + `","` + frequency + `"]}`}
 	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify})
 	require.Nil(t, apiErr)
-	assert.Equal(t, []string{result, frequency}, res.Suggestions, "« … vente de voitures en [NOMBRE] min » measures the application, not the work")
+	assert.Equal(t, []string{frequency}, res.Suggestions,
+		"« … vente de voitures en [NOMBRE] min » measures the application, not the work; the 211-character result clause is over the line limit")
+	assert.Equal(t, []string{result, frequency}, notGlued(orig, []string{glued, result, frequency}))
 	assert.Contains(t, llm.system, "Never glue the figure to the last noun")
 
 	hotel := "Conçu un pipeline CI/CD multi-stage avec GitLab CI, intégrant les tests automatisés, le build, lʼanalyse de sécurité et le déploiement dʼune application web de gestion hôtelière."
 	assert.Empty(t, notGlued(hotel, []string{hotel[:len(hotel)-1] + " avec [NOMBRE] étapes", "Conçu un pipeline CI/CD multi-stage de [NOMBRE] étapes avec GitLab CI"})[1:],
 		"the tail « avec [NOMBRE] étapes » is dropped, the figure placed inside is kept")
 	assert.Equal(t, []string{glued}, notGlued(orig, []string{glued}), "only glued suggestions: offered rather than nothing")
+
+	// Gemini answered "d'une" for the CV's "dʼune": still the same line with a tail glued to it.
+	ascii := "Conçu et configuré un pipeline CI/CD avec GitHub Actions, automatisant les tests, le build et le déploiement d'une application web de vente de voitures en [NOMBRE] étapes"
+	assert.Equal(t, []string{result}, notGlued(orig, []string{ascii, result}))
+}
+
+// replies answers each call with the next reply and records the prompts.
+type replies struct {
+	out     []string
+	prompts []string
+}
+
+func (r *replies) Complete(_ context.Context, _, prompt string) (string, error) {
+	r.prompts = append(r.prompts, prompt)
+	reply := r.out[min(len(r.prompts)-1, len(r.out)-1)]
+	return reply, nil
+}
+
+func TestRewriteKeepsTheBulletWithinTheCheckLength(t *testing.T) {
+	orig := "Conçu et configuré un pipeline CI/CD avec GitHub Actions, automatisant les tests, le build et le déploiement dʼune application web de vente de voitures."
+	long := orig[:len(orig)-1] + ", réduisant le temps de mise en production de [NOMBRE] %"
+	compact := "Conçu et configuré un pipeline CI/CD avec GitHub Actions automatisant tests, build et déploiement dʼune application web de vente de voitures, en [NOMBRE] min par mise en production"
+	require.Greater(t, utf8.RuneCountInString(long), 200)
+	require.LessOrEqual(t, utf8.RuneCountInString(compact), 200)
+
+	// The first answer is all over 200 characters: asked again once, with the lengths, and the fitting one is kept.
+	llm := &replies{out: []string{`{"suggestions":["` + long + `"]}`, `{"suggestions":["` + compact + `"]}`}}
+	res, apiErr := NewAiService(repositories.NewAiRepository(), llm).RewriteSection(context.Background(), "u1",
+		api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{compact}, res.Suggestions)
+	require.Len(t, llm.prompts, 2)
+	assert.Contains(t, llm.prompts[1], fmt.Sprintf("were %d characters long", utf8.RuneCountInString(long)))
+
+	// One already fits: no second call, the longer one is dropped.
+	llm = &replies{out: []string{`{"suggestions":["` + long + `","` + compact + `"]}`}}
+	res, _ = NewAiService(repositories.NewAiRepository(), llm).RewriteSection(context.Background(), "u1",
+		api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify})
+	assert.Equal(t, []string{compact}, res.Suggestions)
+	assert.Len(t, llm.prompts, 1)
+
+	// Still too long after the retry: the first answer stands (the client then asks the student to add the figure).
+	llm = &replies{out: []string{`{"suggestions":["` + long + `"]}`}}
+	res, _ = NewAiService(repositories.NewAiRepository(), llm).RewriteSection(context.Background(), "u1",
+		api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify})
+	assert.Equal(t, []string{long}, res.Suggestions)
+	assert.Len(t, llm.prompts, 2, "one retry, not more")
+
+	// A line already over the limit is not held to it, and a summary never.
+	over := strings.Repeat("Développé ", 25)
+	llm = &replies{out: []string{`{"suggestions":["` + over + ` pour [NOMBRE] clients"]}`}}
+	_, _ = NewAiService(repositories.NewAiRepository(), llm).RewriteSection(context.Background(), "u1",
+		api.RewriteSectionRequest{Section: "bullet", Text: over, Goal: api.GoalQuantify})
+	assert.Len(t, llm.prompts, 1)
 }
 
 func TestKeepingContent(t *testing.T) {
