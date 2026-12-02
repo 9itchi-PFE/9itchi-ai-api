@@ -524,3 +524,21 @@ func TestKeepingContent(t *testing.T) {
 	assert.Equal(t, []string{"Led four developers."}, keepingContent("Led 4 developers.", []string{"Led four developers."}), "short lines are not checked")
 	assert.Equal(t, 1.0, contentKept(contentWords("Configuré le déploiement"), "configurés les déploiements"), "inflections match")
 }
+
+func TestParseResumeExtraEntriesKeepDatesAndPlaces(t *testing.T) {
+	llm := &fakeLLM{reply: `{"language":"fr","contact":{"name":"Ines"},
+	 "extra":[{"title":"VIE ASSOCIATIVE","items":[],"entries":[
+	  {"title":"Responsable de l'unité","subtitle":"IEEE ENIS, Unité Cyber Sécurité","location":"Sfax, Tunisie","start":"01/2022","end":"01/2023","description":["- Animé 6 ateliers"]},
+	  {"title":"","start":"2020"}]},
+	  {"title":"INTÉRÊTS","items":["Échecs"]},{"title":"VIDE","items":[],"entries":[]}]}`}
+	res, apiErr := newSvc(llm).ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
+	require.Nil(t, apiErr)
+	require.Len(t, res.Content.Extra, 2, "a section with neither items nor entries is dropped")
+	e := res.Content.Extra[0].Entries
+	require.Len(t, e, 1, "an entry without a title is dropped")
+	assert.Equal(t, "Sfax, Tunisie", e[0].Location)
+	assert.Equal(t, "01/2022", e[0].Start)
+	assert.Equal(t, "01/2023", e[0].End)
+	assert.Equal(t, []string{"Animé 6 ateliers"}, e[0].Description, "bullet markers are stripped")
+	assert.Contains(t, llm.system, `"entries"`)
+}

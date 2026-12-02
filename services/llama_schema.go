@@ -27,7 +27,13 @@ func resumeSchema() map[string]any {
 		"skill_groups":   list(obj(map[string]any{"label": str(""), "items": strs})),
 		"languages":      list(map[string]any{"type": "string", "description": "one per language, level after a colon, e.g. Anglais: B2"}),
 		"certifications": list(obj(map[string]any{"name": str(""), "issuer": str(""), "year": str("")})),
-		"extra":          list(obj(map[string]any{"title": str(""), "items": strs})),
+		"extra": list(obj(map[string]any{
+			"title": str("section title as printed"), "items": list(map[string]any{"type": "string", "description": "plain list lines with no date or place of their own (interests, short tags)"}),
+			"entries": list(obj(map[string]any{
+				"title": str("award, club role or post"), "subtitle": str("organisation, club or issuer"), "location": str("city or place printed with the entry, never a bullet"),
+				"start": str("date as written"), "end": str("end date as written, empty for a single date"), "description": strs,
+			})),
+		})),
 	})
 }
 

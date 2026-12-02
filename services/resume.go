@@ -52,6 +52,24 @@ func cleanBullets(in []string, maxItems, maxLen int) []string {
 	return cleanList(out, maxItems, maxLen)
 }
 
+// cleanExtraEntries fits the dated items of an extra section into resume-api's limits; an entry without a title is dropped.
+func cleanExtraEntries(in []api.ExtraEntry) []api.ExtraEntry {
+	var out []api.ExtraEntry
+	for _, e := range in {
+		e = api.ExtraEntry{
+			Title: truncate(e.Title, 200), Subtitle: truncate(e.Subtitle, 200), Location: truncate(e.Location, 200),
+			Start: truncate(e.Start, 30), End: truncate(e.End, 30), Description: cleanBullets(e.Description, 30, 1000),
+		}
+		if e.Title != "" {
+			out = append(out, e)
+		}
+		if len(out) == 30 {
+			break
+		}
+	}
+	return out
+}
+
 // cleanContent fits a model reply into resume-api's limits so it can be stored as is.
 func cleanContent(c api.ResumeContent) api.ResumeContent {
 	out := api.ResumeContent{
@@ -119,8 +137,8 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 		}
 	}
 	for _, x := range c.Extra {
-		x = api.ExtraSection{Title: truncate(x.Title, 100), Items: cleanList(x.Items, 30, 1000)}
-		if x.Title != "" && len(x.Items) > 0 {
+		x = api.ExtraSection{Title: truncate(x.Title, 100), Items: cleanList(x.Items, 30, 1000), Entries: cleanExtraEntries(x.Entries)}
+		if x.Title != "" && (len(x.Items) > 0 || len(x.Entries) > 0) {
 			out.Extra = append(out.Extra, x)
 		}
 		if len(out.Extra) == 10 {
