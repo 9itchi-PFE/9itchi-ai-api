@@ -38,8 +38,20 @@ type SkillGroup struct {
 
 // ExtraSection is any other section of the CV (clubs, awards, volunteering...).
 type ExtraSection struct {
-	Title string   `json:"title"`
-	Items []string `json:"items"`
+	Title   string       `json:"title"`
+	Items   []string     `json:"items"`
+	Entries []ExtraEntry `json:"entries,omitempty"`
+}
+
+// ExtraEntry is one dated item of an extra section (an award, a club role, a volunteering post): the same fields as an
+// education or experience entry, so its date and place are not read as bullet lines.
+type ExtraEntry struct {
+	Title       string   `json:"title"`
+	Subtitle    string   `json:"subtitle,omitempty"`
+	Location    string   `json:"location,omitempty"`
+	Start       string   `json:"start,omitempty"`
+	End         string   `json:"end,omitempty"`
+	Description []string `json:"description,omitempty"`
 }
 
 type Contact struct {

@@ -26,6 +26,7 @@ const cvContentRules = `- Copy what the CV says and never invent anything: no ne
 - Internships and jobs go in "experience" ("kind" is only the contract type, such as "stage d'été", "PFE", "CDI" or "Internship"; leave it empty when the CV does not name one, and never copy the job title into it); academic and personal projects go in "projects" ("tech" lists the tools named for it).
 - Keep the CV's order: entries, bullets and extra sections in the order they are printed. Each bullet stays with the entry it is printed under, and a role listed under a company line without its own company belongs to that company.
 - Bullets: a line starting with "- " is one of the CV's own bullets (the marker is not part of the text). A bullet can wrap: a line without the marker that continues the sentence above belongs to that bullet. In an entry that has such markers, a line without one goes in "description" only when it is a full sentence about the work; a title, a date, a place or a label never does. In an entry without any marker, each line about the work is one bullet.
+- Awards, clubs, volunteering and any other section whose lines are dated items (a prize, a club role, a post) go in "extra" as "entries", one per item: "title" (the prize or role), "subtitle" (organisation, club or event), "location", "start" and "end" (one date alone goes in "start"), and "description" only for sentences about what was done. A date or a place, written beside the item or on its own line, is never a bullet and never stays inside the title: move it to "start"/"end"/"location". Only lines with no date or place of their own (interests, short tags) go in "items".
 - A label line inside an entry that only names the internship type, such as "Stage d'été :", "Stage PFE :" or "Summer internship:", is not a bullet: put its type in "kind" and never add it to "description".
 - Leave out personal details a recruiter does not need: age, birth date, nationality, marital status and the full street address (keep only the city and country in "location").
 `
@@ -41,13 +42,13 @@ Reply with one JSON object and nothing else, with exactly these keys:
  "projects":[{"name":"","tech":"","year":"","description":[]}],
  "skills":[], "skill_groups":[{"label":"","items":[]}],
  "languages":[], "certifications":[{"name":"","issuer":"","year":""}],
- "extra":[{"title":"","items":[]}],
+ "extra":[{"title":"","items":[],"entries":[{"title":"","subtitle":"","location":"","start":"","end":"","description":[]}]}],
  "changes":{"rewritten":0,"removed":[]}}
 Rules:
 ` + cvContentRules + `- "headline" is the one-line title under the name (for example "Élève ingénieure en génie logiciel"), if the CV has one.
 - "skills" is every skill once, however long the CV's list is; when the CV groups them (languages, frameworks, tools...) also fill "skill_groups" with the CV's own labels.
 - "languages": one entry per language, with its level after a colon when given, for example "Anglais: B2".
-- Any other section (clubs, awards, volunteering, interests) goes in "extra" with its title as written in the CV.
+- Any other section (clubs, awards, volunteering, interests) goes in "extra" with its title as written in the CV (dated items as "entries", plain lines as "items").
 - One line per bullet in "description". Rewrite a bullet only so that it starts with an action verb in the past tense in the CV's language (French: participe passé such as "Développé", "Conçu"; English: "Built", "Designed") and drops "je"/"I"; keep every fact and number exactly. "changes.rewritten" is how many bullets you rewrote.
 - List each kind of personal detail you left out in "changes.removed" using only these words: "age", "birth_date", "nationality", "marital_status", "full_address".
 - Dates as written (for example "2025-06" or "juin 2025"); "Present"/"aujourd'hui" stays as written.
