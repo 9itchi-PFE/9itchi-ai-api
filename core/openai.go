@@ -16,6 +16,7 @@ const openAIDefaultBase = "https://api.openai.com/v1"
 // OpenAI calls any OpenAI-compatible chat completions API (OpenAI, Mistral, a self-hosted gateway...).
 // The model is required: there is no sensible default across vendors.
 type OpenAI struct {
+	name string // the provider name its keys rotate and its usage is reported under
 	cfg  ProviderConfig
 	http *http.Client
 }
@@ -24,10 +25,14 @@ func NewOpenAI(cfg ProviderConfig) *OpenAI {
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = openAIDefaultBase
 	}
-	return &OpenAI{cfg: cfg, http: &http.Client{Timeout: 60 * time.Second}}
+	return newOpenAICompatible("openai", cfg)
 }
 
-func (o *OpenAI) Name() string { return "openai" }
+func newOpenAICompatible(name string, cfg ProviderConfig) *OpenAI {
+	return &OpenAI{name: name, cfg: cfg, http: &http.Client{Timeout: 60 * time.Second}}
+}
+
+func (o *OpenAI) Name() string { return o.name }
 
 func (o *OpenAI) Complete(ctx context.Context, system, prompt string) (string, error) {
 	return o.send(ctx, system, prompt)
@@ -50,13 +55,20 @@ func (o *OpenAI) send(ctx context.Context, system string, content any) (string, 
 	if o.cfg.Model == "" {
 		return "", errors.New("model not configured")
 	}
-	body, _ := json.Marshal(map[string]any{
+	payload := map[string]any{
 		"model": o.cfg.Model,
 		"messages": []map[string]any{
 			{"role": "system", "content": system},
 			{"role": "user", "content": content},
 		},
-	})
+	}
+	if o.cfg.JSONMode {
+		payload["response_format"] = map[string]string{"type": "json_object"}
+	}
+	if o.cfg.ReasoningEffort != "" {
+		payload["reasoning_effort"] = o.cfg.ReasoningEffort
+	}
+	body, _ := json.Marshal(payload)
 	var out struct {
 		Choices []struct {
 			Message struct {
@@ -67,7 +79,7 @@ func (o *OpenAI) send(ctx context.Context, system string, content any) (string, 
 			TotalTokens int64 `json:"total_tokens"`
 		} `json:"usage"`
 	}
-	key, err := withKeys("openai", keys, func(apiKey string) error {
+	key, err := withKeys(o.name, keys, func(apiKey string) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(o.cfg.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 		if err != nil {
 			return err
@@ -84,8 +96,4 @@ func (o *OpenAI) send(ctx context.Context, system string, content any) (string, 
 		return "", errors.New("empty completion")
 	}
 	return out.Choices[0].Message.Content, nil
-}
-
-func (o *OpenAI) Embed(context.Context, string) ([]float32, error) {
-	return nil, ErrNotSupported
 }

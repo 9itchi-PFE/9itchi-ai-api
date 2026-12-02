@@ -112,7 +112,3 @@ func (g *Gemini) send(ctx context.Context, system string, parts []map[string]any
 	}
 	return sb.String(), nil
 }
-
-func (g *Gemini) Embed(context.Context, string) ([]float32, error) {
-	return nil, ErrNotSupported
-}

@@ -68,33 +68,6 @@ func NewAiService(repo repositories.AiRepository, llm Completer, ext ...CVExtrac
 	return s
 }
 
-// extractCV tries LlamaIndex; ok is false when it is not configured or failed (the caller falls back).
-func (s *aiService) extractCV(ctx context.Context, req api.ParseResumeRequest) (string, bool) {
-	if s.ext == nil {
-		return "", false
-	}
-	name, data := "cv.txt", []byte(strings.TrimSpace(req.Text))
-	if req.Image != nil {
-		img, bad := decodeImage(req.Image)
-		if bad != nil {
-			return "", false
-		}
-		name, data = "cv.png", img.Data
-		if img.MediaType == "image/jpeg" {
-			name = "cv.jpg"
-		}
-	}
-	if len(data) == 0 {
-		return "", false
-	}
-	out, err := s.ext.Extract(ctx, name, data, resumeSchema(), llamaSystem)
-	if err != nil {
-		utils.Logger.Logger.Warnw("llamaindex extract failed, falling back", "error", err)
-		return "", false
-	}
-	return out, true
-}
-
 func apiError(code int, msg string) *models.ApiError {
 	return &models.ApiError{Code: code, Error: errors.New(msg)}
 }
@@ -157,44 +130,6 @@ func decodeJSON(reply string, out any) error {
 		return errors.New("no JSON object in reply")
 	}
 	return json.Unmarshal([]byte(reply[start:end+1]), out)
-}
-
-func (s *aiService) ParseResume(ctx context.Context, req api.ParseResumeRequest) (*api.ParseResumeResponse, *models.ApiError) {
-	var reply string
-	var apiErr *models.ApiError
-	if out, ok := s.extractCV(ctx, req); ok {
-		reply = out
-	} else if req.Image != nil {
-		img, bad := decodeImage(req.Image)
-		if bad != nil {
-			return nil, bad
-		}
-		reply, apiErr = s.completeImage(ctx, "parse_image", parseSystem, parseImagePrompt, img)
-	} else {
-		text := strings.TrimSpace(req.Text)
-		if text == "" {
-			return nil, apiError(http.StatusBadRequest, "text is empty")
-		}
-		reply, apiErr = s.complete(ctx, "parse", parseSystem, "CV text:\n<<<\n"+text+"\n>>>")
-	}
-	if apiErr != nil {
-		return nil, apiErr
-	}
-	var parsed struct {
-		Language string           `json:"language"`
-		Changes  api.ParseChanges `json:"changes"`
-		api.ResumeContent
-	}
-	if err := decodeJSON(reply, &parsed); err != nil {
-		utils.Logger.Logger.Warnw("ai parse: unreadable reply", "error", err)
-		return nil, apiError(http.StatusBadGateway, "AI provider error")
-	}
-	content := cleanContent(parsed.ResumeContent)
-	lang := parsed.Language
-	if lang != "fr" && lang != "en" && lang != "ar" {
-		lang = "fr"
-	}
-	return &api.ParseResumeResponse{Content: content, Language: lang, Missing: missingSections(content), Changes: cleanChanges(parsed.Changes, content)}, nil
 }
 
 func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.RewriteSectionRequest) (*api.RewriteSectionResponse, *models.ApiError) {

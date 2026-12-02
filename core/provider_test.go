@@ -26,7 +26,6 @@ func (f *fakeProvider) Complete(context.Context, string, string) (string, error)
 	f.hits++
 	return f.out, f.err
 }
-func (f *fakeProvider) Embed(context.Context, string) ([]float32, error) { return nil, ErrNotSupported }
 
 func TestChainFallsBack(t *testing.T) {
 	a := &fakeProvider{name: "a", err: errors.New("down")}
@@ -44,7 +43,7 @@ func TestChainFallsBack(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNoProvider)
 
 	_, err = Chain{Providers: []LLMProvider{a}}.Embed(context.Background(), "x")
-	assert.Error(t, err)
+	assert.ErrorIs(t, err, ErrNotSupported, "no provider embeds")
 }
 
 func TestGeminiComplete(t *testing.T) {
@@ -143,10 +142,60 @@ func TestGeminiAndOpenAISendTheImage(t *testing.T) {
 	assert.Contains(t, openaiBody, `"url":"data:image/jpeg;base64,AQID"`)
 }
 
-func TestDefaultProvidersKnowsBoth(t *testing.T) {
+func TestDefaultProvidersKnowsAll(t *testing.T) {
 	f := DefaultProviders()
 	assert.Equal(t, "gemini", f["gemini"](ProviderConfig{}).Name())
 	assert.Equal(t, "openai", f["openai"](ProviderConfig{}).Name())
+	assert.Equal(t, "groq", f["groq"](ProviderConfig{}).Name())
+}
+
+func TestGroqDefaultsJSONModeAndReasoningEffort(t *testing.T) {
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/chat/completions", r.URL.Path)
+		assert.Equal(t, "Bearer gk", r.Header.Get("Authorization"))
+		body = map[string]any{}
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"ok\":true}"}}],"usage":{"total_tokens":42}}`))
+	}))
+	defer srv.Close()
+	var used int64
+	var usedKey string
+	g := NewGroq(ProviderConfig{APIKey: "gk", BaseURL: srv.URL, Usage: func(n int64, k string) { used, usedKey = n, k }})
+	out, err := g.Complete(context.Background(), "s", "p")
+	require.NoError(t, err)
+	assert.Equal(t, `{"ok":true}`, out)
+	assert.Equal(t, "openai/gpt-oss-120b", body["model"])
+	assert.Equal(t, map[string]any{"type": "json_object"}, body["response_format"])
+	assert.Equal(t, "low", body["reasoning_effort"])
+	assert.Equal(t, int64(42), used, "usage is reported for the credit tracker")
+	assert.Equal(t, "gk", usedKey)
+
+	_, err = NewGroq(ProviderConfig{APIKey: "gk", BaseURL: srv.URL, Model: "llama-3.3-70b-versatile", ReasoningEffort: "off"}).
+		Complete(context.Background(), "s", "p")
+	require.NoError(t, err)
+	assert.Equal(t, "llama-3.3-70b-versatile", body["model"])
+	assert.NotContains(t, body, "reasoning_effort", `"off" sends no effort`)
+
+	_, isVision := any(g).(VisionProvider)
+	assert.False(t, isVision, "gpt-oss reads text only: photos go to the next provider")
+
+	_, err = NewGroq(ProviderConfig{BaseURL: srv.URL}).Complete(context.Background(), "s", "p")
+	assert.ErrorIs(t, err, ErrNoKey)
+}
+
+func TestOpenAIOmitsGroqOnlyOptions(t *testing.T) {
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body = map[string]any{}
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+	}))
+	defer srv.Close()
+	_, err := NewOpenAI(ProviderConfig{APIKey: "k", Model: "m", BaseURL: srv.URL}).Complete(context.Background(), "s", "p")
+	require.NoError(t, err)
+	assert.NotContains(t, body, "response_format")
+	assert.NotContains(t, body, "reasoning_effort")
 }
 
 func TestProviderUsesAdminKeyAndReportsTokens(t *testing.T) {

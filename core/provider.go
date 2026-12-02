@@ -7,10 +7,16 @@ import (
 	"strings"
 )
 
-// LLMProvider is one pluggable AI backend. Register in the factory; the service walks the fallback chain.
+// LLMProvider is one pluggable AI backend: every provider completes text. Reading images (VisionProvider) and
+// embeddings (Embedder) are optional capabilities; the chain only routes a call to providers that have it.
+// Register in the factory; the service walks the fallback chain.
 type LLMProvider interface {
 	Name() string
 	Complete(ctx context.Context, system, prompt string) (string, error)
+}
+
+// Embedder is a provider that can embed text.
+type Embedder interface {
 	Embed(ctx context.Context, text string) ([]float32, error)
 }
 
@@ -35,6 +41,11 @@ type ProviderConfig struct {
 	Key func() string
 	// Usage, when set, receives the tokens (or documents) a successful call consumed and the key it used.
 	Usage func(amount int64, key string)
+	// JSONMode asks an OpenAI-compatible API for a JSON object reply (response_format). Every prompt of the
+	// gateway asks for one JSON object, so it is safe where the API supports it.
+	JSONMode bool
+	// ReasoningEffort ("low", "medium", "high") is sent to reasoning models that accept it; empty = not sent.
+	ReasoningEffort string
 }
 
 func (c ProviderConfig) keys() []string { return pickKeys(c.Key, c.APIKey) }
@@ -52,6 +63,7 @@ func DefaultProviders() ProviderFactory {
 	return ProviderFactory{
 		"gemini": func(cfg ProviderConfig) LLMProvider { return NewGemini(cfg) },
 		"openai": func(cfg ProviderConfig) LLMProvider { return NewOpenAI(cfg) },
+		"groq":   func(cfg ProviderConfig) LLMProvider { return NewGroq(cfg) },
 	}
 }
 
@@ -128,7 +140,11 @@ func (c Chain) Embed(ctx context.Context, text string) ([]float32, error) {
 	}
 	var errs []string
 	for _, p := range c.Providers {
-		v, err := p.Embed(ctx, text)
+		e, ok := p.(Embedder)
+		if !ok {
+			continue
+		}
+		v, err := e.Embed(ctx, text)
 		if err == nil {
 			return v, nil
 		}
@@ -141,7 +157,7 @@ func (c Chain) Embed(ctx context.Context, text string) ([]float32, error) {
 		errs = append(errs, fmt.Sprintf("%s: %v", p.Name(), err))
 	}
 	if len(errs) == 0 {
-		return nil, ErrNoProvider
+		return nil, ErrNotSupported
 	}
 	return nil, fmt.Errorf("all AI providers failed: %s", strings.Join(errs, "; "))
 }

@@ -22,8 +22,10 @@ type AppConfig struct {
 	JobAPIURL    string
 	// StatisticsAPIURL (env STATISTICS_API_URL) is the admin credit tracker; empty turns usage reporting and
 	// admin-set tokens off.
-	StatisticsAPIURL string // AIProviders is the fallback order (env AI_PROVIDERS, default "gemini,openai").
-	// A provider joins the chain only when its API key is set. Never log the keys.
+	StatisticsAPIURL string
+	// AIProviders is the fallback order (env AI_PROVIDERS, default "groq,gemini,openai": Groq's free tier reads
+	// text CVs first, Gemini takes the photos Groq cannot read and whatever Groq refuses). A provider joins the
+	// chain only when its API key is set (env or, with the credit tracker, an admin key). Never log the keys.
 	AIProviders   []string
 	GeminiAPIKey  string
 	GeminiModel   string
@@ -31,6 +33,11 @@ type AppConfig struct {
 	OpenAIAPIKey  string
 	OpenAIModel   string
 	OpenAIBaseURL string
+	// Groq (OpenAI-compatible): model default openai/gpt-oss-120b, reasoning effort default "low" ("off" = none).
+	GroqAPIKey          string
+	GroqModel           string
+	GroqBaseURL         string
+	GroqReasoningEffort string
 	// LlamaAPIKey (env LLAMA_CLOUD_API_KEY) turns on LlamaIndex Extract for CV parsing; the chain is the fallback.
 	LlamaAPIKey  string
 	LlamaBaseURL string
@@ -51,13 +58,17 @@ func LoadConfig() AppConfig {
 		ResumeAPIURL:           getStringWithDefault("RESUME_API_URL", "http://9itchi-resume-api:8082"),
 		JobAPIURL:              getStringWithDefault("JOB_API_URL", "http://9itchi-job-api:8084"),
 		StatisticsAPIURL:       getStringWithDefault("STATISTICS_API_URL", "http://9itchi-statistics-api:8090"),
-		AIProviders:            splitList(getStringWithDefault("AI_PROVIDERS", "gemini,openai")),
+		AIProviders:            splitList(getStringWithDefault("AI_PROVIDERS", "groq,gemini,openai")),
 		GeminiAPIKey:           getStringWithDefault("GEMINI_API_KEY", ""),
 		GeminiModel:            getStringWithDefault("GEMINI_MODEL", ""),
 		GeminiBaseURL:          getStringWithDefault("GEMINI_BASE_URL", ""),
 		OpenAIAPIKey:           getStringWithDefault("OPENAI_API_KEY", ""),
 		OpenAIModel:            getStringWithDefault("OPENAI_MODEL", ""),
 		OpenAIBaseURL:          getStringWithDefault("OPENAI_BASE_URL", ""),
+		GroqAPIKey:             getStringWithDefault("GROQ_API_KEY", ""),
+		GroqModel:              getStringWithDefault("GROQ_MODEL", ""),
+		GroqBaseURL:            getStringWithDefault("GROQ_BASE_URL", ""),
+		GroqReasoningEffort:    getStringWithDefault("GROQ_REASONING_EFFORT", ""),
 		LlamaAPIKey:            getStringWithDefault("LLAMA_CLOUD_API_KEY", ""),
 		LlamaBaseURL:           getStringWithDefault("LLAMA_CLOUD_BASE_URL", ""),
 		LlamaTier:              getStringWithDefault("LLAMA_EXTRACT_TIER", "cost_effective"),

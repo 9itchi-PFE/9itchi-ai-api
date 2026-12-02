@@ -6,7 +6,7 @@ Port `8083`, health `/health`. Parse, rewrite, ATS score, match and draft are im
 
 ## AI providers
 
-`AI_PROVIDERS` (default `gemini,openai`) is the fallback order. A provider joins the chain only when its key is set: `GEMINI_API_KEY` (model `GEMINI_MODEL`, default `gemini-flash-latest`), `OPENAI_API_KEY` + `OPENAI_MODEL` (any OpenAI-compatible API through `OPENAI_BASE_URL`). With no provider, the AI routes answer `503 AI unavailable`; when every provider fails, `502 AI provider error` (details are only logged, never the CV text).
+`AI_PROVIDERS` (default `groq,gemini,openai`) is the fallback order. A provider joins the chain only when its key is set (env, or an admin key on the Crédits page when `STATISTICS_API_URL` is set): `GROQ_API_KEY` (model `GROQ_MODEL`, default `openai/gpt-oss-120b`, `GROQ_REASONING_EFFORT` default `low`; text only, photos go to the next provider), `GEMINI_API_KEY` (model `GEMINI_MODEL`, default `gemini-flash-latest`), `OPENAI_API_KEY` + `OPENAI_MODEL` (any OpenAI-compatible API through `OPENAI_BASE_URL`). With no provider, the AI routes answer `503 AI unavailable`; when every provider fails, `502 AI provider error` (details are only logged, never the CV text).
 
 ## Behaviour
 

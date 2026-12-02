@@ -70,5 +70,27 @@
         "stage dʼete"
       ]
     }
+  },
+  {
+    "id": "parse-05",
+    "op": "parse",
+    "note": "Puces écrites « - » par resume-api, libellé sans puce, puce sur deux lignes et longue liste d'outils : seules les lignes « - » sont des puces et aucun outil n'est perdu.",
+    "input": {
+      "text": "Rania Ayadi\nrania.ayadi@exemple.tn · Sfax\n\nExpérience professionnelle\nAgence logicielle, Stagiaire DevOps\n06/2025 — 08/2025 | Sfax\nStage d'été :\n- Conçu un pipeline CI/CD multi-stage avec GitLab CI pour une application web\nde gestion hôtelière.\n- Conteneurisé l'application avec Docker et Docker Compose.\n\nCompétences\nOutils : Docker, GitLab CI, Linux, Ansible, Terraform, Prometheus, Grafana, SonarQube, Nexus, Jenkins"
+    },
+    "expect": {
+      "name": "Rania Ayadi",
+      "email": "rania.ayadi@exemple.tn",
+      "skills_include": [
+        "Docker",
+        "GitLab CI",
+        "Terraform",
+        "Grafana",
+        "Jenkins"
+      ],
+      "bullets_exclude": [
+        "stage d'ete :"
+      ]
+    }
   }
 ]

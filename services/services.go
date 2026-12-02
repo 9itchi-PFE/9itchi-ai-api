@@ -43,6 +43,8 @@ func NewProviderChain(config utils.AppConfig, factory core.ProviderFactory, trac
 	cfgs := map[string]core.ProviderConfig{
 		"gemini": {APIKey: config.GeminiAPIKey, Model: config.GeminiModel, BaseURL: config.GeminiBaseURL},
 		"openai": {APIKey: config.OpenAIAPIKey, Model: config.OpenAIModel, BaseURL: config.OpenAIBaseURL},
+		"groq": {APIKey: config.GroqAPIKey, Model: config.GroqModel, BaseURL: config.GroqBaseURL,
+			ReasoningEffort: config.GroqReasoningEffort},
 	}
 	var chain core.Chain
 	for _, name := range config.AIProviders {
