@@ -70,12 +70,17 @@ Truthfulness rules: never add a skill, tool, certification, employer, job title 
 const rewriteFreeRule = `
 Each suggestion shows the result or impact, and opens with a different verb than the others.`
 
-// rewriteQuantifyRule is added to the system prompt when the CV check asks for a figure in the line. The line is
-// edited in place: a model left free to "show the impact" rebuilt it around one clause and dropped the rest.
+// rewriteQuantifyRule is added to the system prompt when the CV check asks for a figure in the line. The facts stay
+// (a model left free rebuilt a line around one clause and dropped the rest), but the figure must read as a result:
+// told to "add only a few words", models glued "en [NOMBRE] min" to the last noun ("une application web de vente
+// de voitures en [NOMBRE] min"), which measures nothing.
 const rewriteQuantifyRule = `
-The line has no figure and the goal is to show one by adding it to the line, not by rewriting the line. Keep the line as written: the same opening verb, the same actions, tools, objects and details, in the same words and order. Add only the few words that carry the figure, where it belongs. Never drop, merge, replace or reorder a part of the line, and never shorten it to make room: the 200-character limit does not apply here.
-Every suggestion must contain the original's number if it has one, otherwise exactly one [NOMBRE] (French or Arabic) or [NUMBER] (English) (for example "sur [NOMBRE] machines virtuelles", "reduced by [NOMBRE] %"). A suggestion without a figure or a mark is wrong.
-The figure measures something the line already names (its objects, its result, the time or scale of its work): never add an activity, an object or a tool the line does not name, such as tests, users or endpoints it never mentions. Count users only when the line names users or clients. When the line has several actions, the suggestions may put the figure on different ones or measure different things the line names; otherwise they differ only in the figure.`
+The line has no figure and the goal is to make it a quantified achievement, the way a recruiter expects it: what was done, then the measurable result or scale.
+Keep the facts: the same opening verb and every action, tool, object and detail the line names (you may write a list more compactly, never drop an item). Reword only what is needed so the figure reads naturally and clearly measures the result or the scale of the work, most often as a result clause at the end, for example:
+"…, réduisant le temps de déploiement de [NOMBRE] %", "…, ramenant la mise en production à [NOMBRE] minutes", "…, pour [NOMBRE] déploiements par semaine", "…, cutting release time by [NUMBER] %".
+Never glue the figure to the last noun of the line where it measures the wrong thing: "le déploiement d'une application web de vente de voitures en [NOMBRE] min" is wrong (the application is not made in minutes), "…, réduisant le délai de déploiement à [NOMBRE] min" is right. Read each suggestion back: the figure must answer "how much, how fast, how many" about the work.
+Every suggestion must contain the original's number if it has one, otherwise exactly one [NOMBRE] (French or Arabic) or [NUMBER] (English). A suggestion without a figure or a mark is wrong.
+The figure measures something the line already names (its objects, its result, the time or scale of its work): never add an activity, an object or a tool the line does not name, such as tests, users or endpoints it never mentions. Count users only when the line names users or clients. The suggestions measure different things the line names (time, frequency, volume, share). Stay within 200 characters when the facts allow it.`
 
 // rewriteGoalRules is added to the system prompt for the CV check rule the line breaks.
 var rewriteGoalRules = map[string]string{

@@ -189,6 +189,9 @@ func (s *aiService) RewriteSection(ctx context.Context, _ string, req api.Rewrit
 	if keepsContentGoals[req.Goal] {
 		out.Suggestions = keepingContent(text, out.Suggestions)
 	}
+	if req.Goal == api.GoalQuantify {
+		out.Suggestions = notGlued(text, out.Suggestions) // last: a preference among the lines that kept their facts
+	}
 	out.Warnings = rewriteWarnings(text, out.Suggestions)
 	return out, nil
 }
