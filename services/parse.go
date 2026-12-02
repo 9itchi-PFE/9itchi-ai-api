@@ -20,14 +20,15 @@ type cvReader struct {
 	read     func(ctx context.Context, req api.ParseResumeRequest) (string, *models.ApiError)
 }
 
-// cvReaders is LlamaIndex Extract first when configured (one try: it bills per document), then the provider
-// chain (two tries: a model sometimes answers an empty or broken object once).
+// cvReaders is the provider chain first, in AI_PROVIDERS order (Groq, then Gemini, then OpenAI; two tries: a model
+// sometimes answers an empty or broken object once), then LlamaIndex Extract when configured, as the last resort
+// (one try: it bills per document).
 func (s *aiService) cvReaders() []cvReader {
-	var readers []cvReader
+	readers := []cvReader{{name: "model", attempts: 2, read: s.readWithModel}}
 	if s.ext != nil {
 		readers = append(readers, cvReader{name: "llamaindex", attempts: 1, read: s.readWithExtractor})
 	}
-	return append(readers, cvReader{name: "model", attempts: 2, read: s.readWithModel})
+	return readers
 }
 
 // ParseResume reads a CV (text or picture) into resume-api's content. A reply is used only when it decodes and
@@ -42,6 +43,9 @@ func (s *aiService) ParseResume(ctx context.Context, req api.ParseResumeRequest)
 	for _, r := range s.cvReaders() {
 		for try := 1; try <= r.attempts && ctx.Err() == nil; try++ {
 			reply, apiErr := r.read(ctx, req)
+			if apiErr != nil && apiErr.Code == http.StatusBadRequest {
+				return nil, apiErr // the caller's input (blank text, bad picture): no other reader can do better
+			}
 			if apiErr != nil {
 				last = apiErr
 				break
