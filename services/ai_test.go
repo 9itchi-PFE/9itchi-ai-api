@@ -442,6 +442,23 @@ func TestRewriteQuantifyKeepsTheOpeningVerb(t *testing.T) {
 	assert.Len(t, res.Suggestions, 1, "dropping « J'ai » changes the first word by design")
 }
 
+func TestRewriteQuantifyRefusesAFigureGluedToTheLastNoun(t *testing.T) {
+	orig := "Conçu et configuré un pipeline CI/CD avec GitHub Actions, automatisant les tests, le build et le déploiement dʼune application web de vente de voitures."
+	glued := "Conçu et configuré un pipeline CI/CD avec GitHub Actions, automatisant les tests, le build et le déploiement dʼune application web de vente de voitures en [NOMBRE] min"
+	result := "Conçu et configuré un pipeline CI/CD avec GitHub Actions, automatisant les tests, le build et le déploiement dʼune application web de vente de voitures, réduisant le délai de mise en production à [NOMBRE] min."
+	frequency := "Conçu et configuré un pipeline CI/CD avec GitHub Actions automatisant tests, build et déploiement dʼune application web de vente de voitures, pour [NOMBRE] déploiements par semaine."
+	llm := &fakeLLM{reply: `{"suggestions":["` + glued + `","` + result + `","` + frequency + `"]}`}
+	res, apiErr := newSvc(llm).RewriteSection(context.Background(), "u1", api.RewriteSectionRequest{Section: "bullet", Text: orig, Goal: api.GoalQuantify})
+	require.Nil(t, apiErr)
+	assert.Equal(t, []string{result, frequency}, res.Suggestions, "« … vente de voitures en [NOMBRE] min » measures the application, not the work")
+	assert.Contains(t, llm.system, "Never glue the figure to the last noun")
+
+	hotel := "Conçu un pipeline CI/CD multi-stage avec GitLab CI, intégrant les tests automatisés, le build, lʼanalyse de sécurité et le déploiement dʼune application web de gestion hôtelière."
+	assert.Empty(t, notGlued(hotel, []string{hotel[:len(hotel)-1] + " avec [NOMBRE] étapes", "Conçu un pipeline CI/CD multi-stage de [NOMBRE] étapes avec GitLab CI"})[1:],
+		"the tail « avec [NOMBRE] étapes » is dropped, the figure placed inside is kept")
+	assert.Equal(t, []string{glued}, notGlued(orig, []string{glued}), "only glued suggestions: offered rather than nothing")
+}
+
 func TestKeepingContent(t *testing.T) {
 	orig := "J'ai développé une API REST en Go pour le suivi des colis."
 	assert.Equal(t, []string{"Développé une API REST en Go pour le suivi des colis."},

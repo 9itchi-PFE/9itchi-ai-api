@@ -237,6 +237,36 @@ func keepingOpening(original string, suggestions []string) []string {
 	return kept
 }
 
+// maxGluedTail is how many words a quantify suggestion may only append to the unchanged original before it counts as
+// a figure glued to the last noun ("… vente de voitures en [NOMBRE] min").
+const maxGluedTail = 6
+
+// gluedOpeners start a tail that binds a duration, a part or a quality to the noun before it ("une application … en
+// [NOMBRE] min", "… avec [NOMBRE] étapes"), not to the work. A scale tail ("pour [NOMBRE] terminaux", "sur [NOMBRE]
+// serveurs", "for [NUMBER] users") reads right and is not listed.
+var gluedOpeners = map[string]bool{"en": true, "avec": true, "de": true, "dans": true, "in": true, "with": true,
+	"within": true, "of": true}
+
+// notGlued keeps, in order, the quantify suggestions that do more than append a short tail opened by a gluedOpeners
+// word to the unchanged line: that tail measures the line's last noun. A result clause after a comma is not glued.
+// None passes: all are kept. It runs last, as a preference among suggestions that keep the line.
+func notGlued(original string, suggestions []string) []string {
+	base := strings.TrimRight(foldText(original), " .;!")
+	var kept []string
+	for _, s := range suggestions {
+		f := strings.TrimRight(foldText(s), " .;!")
+		tail := strings.Fields(strings.TrimPrefix(f, base))
+		glued := strings.HasPrefix(f, base) && len(tail) > 0 && len(tail) <= maxGluedTail && gluedOpeners[tail[0]]
+		if !glued {
+			kept = append(kept, s)
+		}
+	}
+	if len(kept) == 0 {
+		return suggestions
+	}
+	return kept
+}
+
 // minContentKept is the share of the original's content words a suggestion must keep to count as the same line.
 const minContentKept = 0.8
 
