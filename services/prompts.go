@@ -24,6 +24,7 @@ Reply with one JSON object only: {"subject": string, "body": string}.`
 // with llamaSystem), so both read a CV the same way. resume-api writes the CV's own bullet markers as "- ".
 const cvContentRules = `- Copy what the CV says and never invent anything: no new facts, numbers, dates or skills. Leave a field empty when it is absent.
 - Internships and jobs go in "experience" ("kind" is only the contract type, such as "stage d'été", "PFE", "CDI" or "Internship"; leave it empty when the CV does not name one, and never copy the job title into it); academic and personal projects go in "projects" ("tech" lists the tools named for it).
+- Projects keep their dates like experience: the dates printed beside a project ("04/2026 – 10/2026") go in "start" and "end" as written (one date alone in "start"); "year" only when the CV prints nothing but a year. Never drop a printed month or an end date.
 - Keep the CV's order: entries, bullets and extra sections in the order they are printed. Each bullet stays with the entry it is printed under, and a role listed under a company line without its own company belongs to that company.
 - Bullets: a line starting with "- " is one of the CV's own bullets (the marker is not part of the text). A bullet can wrap: a line without the marker that continues the sentence above belongs to that bullet. In an entry that has such markers, a line without one goes in "description" only when it is a full sentence about the work; a title, a date, a place or a label never does. In an entry without any marker, each line about the work is one bullet.
 - Awards, clubs, volunteering and any other section whose lines are dated items (a prize, a club role, a post) go in "extra" as "entries", one per item: "title" (the prize or role), "subtitle" (organisation, club or event), "location", "start" and "end" (one date alone goes in "start"), and "description" only for sentences about what was done. A date or a place, written beside the item or on its own line, is never a bullet and never stays inside the title: move it to "start"/"end"/"location". Only lines with no date or place of their own (interests, short tags) go in "items".
@@ -39,7 +40,7 @@ Reply with one JSON object and nothing else, with exactly these keys:
  "summary":"",
  "experience":[{"company":"","title":"","kind":"","location":"","start":"","end":"","description":[]}],
  "education":[{"school":"","degree":"","location":"","start":"","end":""}],
- "projects":[{"name":"","tech":"","year":"","description":[]}],
+ "projects":[{"name":"","tech":"","year":"","start":"","end":"","description":[]}],
  "skills":[], "skill_groups":[{"label":"","items":[]}],
  "languages":[], "certifications":[{"name":"","issuer":"","year":""}],
  "extra":[{"title":"","items":[],"entries":[{"title":"","subtitle":"","location":"","start":"","end":"","description":[]}]}],

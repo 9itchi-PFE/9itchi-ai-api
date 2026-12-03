@@ -28,6 +28,8 @@ type Project struct {
 	Name        string   `json:"name"`
 	Tech        string   `json:"tech"`
 	Year        string   `json:"year"`
+	Start       string   `json:"start,omitempty"`
+	End         string   `json:"end,omitempty"`
 	Description []string `json:"description"`
 }
 

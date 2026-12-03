@@ -21,7 +21,8 @@ func resumeSchema() map[string]any {
 		})),
 		"education": list(obj(map[string]any{"school": str(""), "degree": str(""), "location": str(""), "start": str(""), "end": str("")})),
 		"projects": list(obj(map[string]any{
-			"name": str(""), "tech": str("tools named for the project"), "year": str(""), "description": strs,
+			"name": str(""), "tech": str("tools named for the project"), "year": str("only when the CV prints nothing but a year"),
+			"start": str("date printed beside the project, as written"), "end": str("end date as written, empty for a single date"), "description": strs,
 		})),
 		"skills":         strs,
 		"skill_groups":   list(obj(map[string]any{"label": str(""), "items": strs})),
