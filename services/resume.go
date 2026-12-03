@@ -119,7 +119,8 @@ func cleanContent(c api.ResumeContent) api.ResumeContent {
 		}
 	}
 	for _, p := range c.Projects {
-		p = api.Project{Name: truncate(p.Name, 200), Tech: truncate(p.Tech, 200), Year: truncate(p.Year, 30), Description: cleanBullets(p.Description, 30, 1000)}
+		p = api.Project{Name: truncate(p.Name, 200), Tech: truncate(p.Tech, 200), Year: truncate(p.Year, 30),
+			Start: truncate(p.Start, 30), End: truncate(p.End, 30), Description: cleanBullets(p.Description, 30, 1000)}
 		if p.Name != "" || len(p.Description) > 0 {
 			out.Projects = append(out.Projects, p)
 		}

@@ -542,3 +542,14 @@ func TestParseResumeExtraEntriesKeepDatesAndPlaces(t *testing.T) {
 	assert.Equal(t, []string{"Animé 6 ateliers"}, e[0].Description, "bullet markers are stripped")
 	assert.Contains(t, llm.system, `"entries"`)
 }
+
+func TestParseResumeProjectKeepsItsDates(t *testing.T) {
+	llm := &fakeLLM{reply: `{"language":"fr","contact":{"name":"Med"},
+	 "projects":[{"name":"NeuroCheck","start":"04/2026","end":"10/2026","description":["Développé une plateforme"]}]}`}
+	res, apiErr := newSvc(llm).ParseResume(context.Background(), api.ParseResumeRequest{Text: "cv"})
+	require.Nil(t, apiErr)
+	require.Len(t, res.Content.Projects, 1)
+	assert.Equal(t, "04/2026", res.Content.Projects[0].Start)
+	assert.Equal(t, "10/2026", res.Content.Projects[0].End)
+	assert.Contains(t, llm.system, `"start"`)
+}
